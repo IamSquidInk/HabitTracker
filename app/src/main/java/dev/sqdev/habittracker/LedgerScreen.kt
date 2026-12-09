@@ -8,22 +8,16 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 @Composable
 fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
@@ -41,49 +35,75 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     var selectedFoodEntry by remember { mutableStateOf<FoodEntry?>(null) }
     var editingProductivityEntry by remember { mutableStateOf<ProductivityEntry?>(null) }
     var editingFoodEntry by remember { mutableStateOf<FoodEntry?>(null) }
-    var showReportsComingSoon by remember { mutableStateOf(false) }
+    var showReportsScreen by remember { mutableStateOf(false) }
 
-    pendingDeleteCategory?.let { category ->
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelDeleteCategory() },
-            title = { Text("Delete \"${category.name}\"?") },
-            text = {
-                if (pendingDeleteCount > 0) {
-                    Text("This category has $pendingDeleteCount entries. They'll be kept, but the category will be hidden.")
-                } else {
-                    Text("This category has no entries and will be permanently removed.")
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.confirmDeleteCategory() }) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelDeleteCategory() }) {
-                    Text("Cancel")
-                }
+    val c = StickerTheme.colors
+
+    // Bottom nav: Ledger / Reports / Settings
+    val onTab: (StickerTab) -> Unit = { tab ->
+        when (tab) {
+            StickerTab.LEDGER -> {
+                showReportsScreen = false
+                viewModel.closeSettingsScreen()
             }
-        )
+            StickerTab.REPORTS -> {
+                viewModel.closeSettingsScreen()
+                showReportsScreen = true
+            }
+            StickerTab.SETTINGS -> {
+                showReportsScreen = false
+                viewModel.openSettingsScreen()
+            }
+        }
     }
 
-    if (showReportsComingSoon) {
-        AlertDialog(
-            onDismissRequest = { showReportsComingSoon = false },
-            title = { Text("Reports") },
-            text = { Text("Coming soon!") },
-            confirmButton = {
-                TextButton(onClick = { showReportsComingSoon = false }) {
-                    Text("OK")
+    pendingDeleteCategory?.let { category ->
+        StickerDialog(
+            onDismissRequest = { viewModel.cancelDeleteCategory() },
+            title = "Delete \"${category.name}\"?",
+            buttons = {
+                StickerButton(
+                    onClick = { viewModel.cancelDeleteCategory() },
+                    fill = c.card,
+                    contentColor = c.ink
+                ) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                StickerButton(
+                    onClick = { viewModel.confirmDeleteCategory() },
+                    fill = c.pink
+                ) {
+                    Text("Delete", style = MaterialTheme.typography.labelLarge)
                 }
             }
-        )
+        ) {
+            if (pendingDeleteCount > 0) {
+                Text("This category has $pendingDeleteCount entries. They'll be kept, but the category will be hidden.")
+            } else {
+                Text("This category has no entries and will be permanently removed.")
+            }
+        }
+    }
+
+    if (showReportsScreen) {
+        val productivitySlices by viewModel.productivityReportData.collectAsState()
+        val foodSlices by viewModel.foodReportData.collectAsState()
+        ScreenWithNav(active = StickerTab.REPORTS, onTab = onTab) {
+            ReportsScreen(
+                productivitySlices = productivitySlices,
+                foodSlices = foodSlices,
+                onBack = { showReportsScreen = false }
+            )
+        }
+        return
     }
 
     selectedProductivityEntry?.let { entry ->
         val category = categories[entry.categoryId]
         EntryDetailSheet(
             icon = category?.icon ?: "❓",
+            accent = categoryColor(entry.categoryId),
             title = category?.name ?: "Unknown",
             trailing = "${entry.hours}h ${entry.minutes}m",
             details = listOf(
@@ -112,6 +132,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
         val category = categories[entry.categoryId]
         EntryDetailSheet(
             icon = category?.icon ?: "❓",
+            accent = categoryColor(entry.categoryId),
             title = entry.name,
             trailing = "",
             details = listOf(
@@ -215,31 +236,42 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
             )
         } else {
             val isDarkTheme by viewModel.isDarkTheme.collectAsState()
-            SettingsScreen(
-                isDarkTheme = isDarkTheme,
-                onToggleTheme = { viewModel.toggleTheme() },
-                onManageCategories = { viewModel.openCategoryManagement() },
-                onBack = { viewModel.closeSettingsScreen() }
-            )
+            ScreenWithNav(active = StickerTab.SETTINGS, onTab = onTab) {
+                SettingsScreen(
+                    isDarkTheme = isDarkTheme,
+                    onToggleTheme = { viewModel.toggleTheme() },
+                    onManageCategories = { viewModel.openCategoryManagement() },
+                    onBack = { viewModel.closeSettingsScreen() }
+                )
+            }
         }
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
 
-        Column(modifier = Modifier.fillMaxSize()) {
-
-            Text(
-                text = selectedLedger.name,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StickerSwitcher(
+                options = listOf("Productivity", "Food"),
+                selectedIndex = if (selectedLedger == SelectedLedger.PRODUCTIVITY) 0 else 1,
+                onSelect = { index ->
+                    viewModel.selectLedger(
+                        if (index == 0) SelectedLedger.PRODUCTIVITY else SelectedLedger.FOOD
+                    )
+                }
             )
 
             SummaryCard(ledger = selectedLedger, viewModel = viewModel)
+        }
+
+        Box(modifier = Modifier.weight(1f)) {
 
             AnimatedContent(
                 targetState = selectedLedger,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     (fadeIn(animationSpec = tween(220)) + slideInHorizontally(animationSpec = tween(220)) { width -> width / 4 })
                         .togetherWith(fadeOut(animationSpec = tween(220)) + slideOutHorizontally(animationSpec = tween(220)) { width -> -width / 4 })
@@ -249,7 +281,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                 when (ledger) {
                     SelectedLedger.PRODUCTIVITY -> {
                         val groupedByDate = productivityEntries.groupBy { it.date }
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                             groupedByDate.forEach { (date, dateEntries) ->
                                 item { DateHeader(date) }
                                 val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
@@ -278,7 +310,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     }
                     SelectedLedger.FOOD -> {
                         val groupedByDate = foodEntries.groupBy { it.date }
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                             groupedByDate.forEach { (date, dateEntries) ->
                                 item { DateHeader(date) }
                                 val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
@@ -308,78 +340,46 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                 }
             }
 
-            Box(
+            StickerButton(
+                onClick = { viewModel.openEntryScreen() },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 24.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                    .padding(12.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 8.dp)
+                    .size(64.dp),
+                fill = c.mint,
+                radius = 18.dp,
+                contentPadding = PaddingValues(0.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(onClick = {
-                            val next = if (selectedLedger == SelectedLedger.PRODUCTIVITY)
-                                SelectedLedger.FOOD else SelectedLedger.PRODUCTIVITY
-                            viewModel.selectLedger(next)
-                        }) {
-                            Text("${selectedLedger.name}  ⇄")
-                        }
-
-                        OutlinedButton(onClick = { showReportsComingSoon = true }) {
-                            Text("Reports")
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        IconButton(onClick = { viewModel.openSettingsScreen() }) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings")
-                        }
-                    }
-                }
+                Text("+", style = MaterialTheme.typography.headlineLarge)
             }
         }
 
-        FloatingActionButton(
-            onClick = { viewModel.openEntryScreen() },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 110.dp)
-        ) {
-            Text("+")
-        }
+        StickerNavBar(active = StickerTab.LEDGER, onSelect = onTab)
     }
 }
 
 @Composable
 fun SummaryCard(ledger: SelectedLedger, viewModel: LedgerViewModel) {
+    val c = StickerTheme.colors
     val monthLabel = remember {
         java.text.SimpleDateFormat("MMM", java.util.Locale.getDefault()).format(java.util.Date()).uppercase()
     }
 
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+    StickerCard(
+        modifier = Modifier.fillMaxWidth(),
+        fill = c.pink,
+        contentColor = c.onPastel
+    ) {
         when (ledger) {
             SelectedLedger.PRODUCTIVITY -> {
                 val (hrs, mins) = viewModel.currentMonthProductivityStats.collectAsState().value
                 Text("$monthLabel - PRODUCTIVITY", style = MaterialTheme.typography.labelMedium)
-                Text("$hrs HRS   $mins MIN", style = MaterialTheme.typography.headlineSmall)
+                Text("$hrs HRS   $mins MIN", style = MaterialTheme.typography.headlineMedium)
             }
             SelectedLedger.FOOD -> {
                 val count = viewModel.currentMonthFoodCount.collectAsState().value
                 Text("$monthLabel - MEALS", style = MaterialTheme.typography.labelMedium)
-                Text("TOTAL MEAL LOGGED | $count", style = MaterialTheme.typography.headlineSmall)
+                Text("TOTAL MEAL LOGGED | $count", style = MaterialTheme.typography.headlineMedium)
             }
         }
     }
@@ -390,6 +390,7 @@ fun DateHeader(date: String) {
     Text(
         text = formatDateForDisplay(date),
         style = MaterialTheme.typography.titleMedium,
+        color = StickerTheme.colors.muted,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     )
 }
@@ -399,13 +400,14 @@ fun HourHeader(hour: String) {
     Text(
         text = "$hour:00",
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = StickerTheme.colors.muted,
         modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 2.dp)
     )
 }
 
 @Composable
 fun EntryGroup(entries: List<@Composable () -> Unit>) {
+    val c = StickerTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -414,9 +416,9 @@ fun EntryGroup(entries: List<@Composable () -> Unit>) {
     ) {
         Box(
             modifier = Modifier
-                .width(2.dp)
+                .width(3.dp)
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outlineVariant)
+                .background(c.outline.copy(alpha = 0.35f))
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(
@@ -437,30 +439,29 @@ fun EntryContent(
     trailing: String,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(categoryColor(categoryId))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    StickerCard(
+        modifier = Modifier.fillMaxWidth(),
+        radius = 16.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        onClick = onClick
     ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.White.copy(alpha = 0.7f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(icon, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StickerSwatch(emoji = icon, color = categoryColor(categoryId))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(categoryName, style = MaterialTheme.typography.titleSmall)
+                if (!note.isNullOrBlank()) {
+                    Text(
+                        note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StickerTheme.colors.muted
+                    )
+                }
+            }
+            if (trailing.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(trailing, style = MaterialTheme.typography.titleSmall)
+            }
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = categoryName + (note?.let { " – $it" } ?: ""),
-            color = CategoryEntryTextColor,
-            modifier = Modifier.weight(1f)
-        )
-        Text(text = trailing, color = CategoryEntryTextColor)
     }
 }

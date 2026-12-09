@@ -1,19 +1,35 @@
 package dev.sqdev.habittracker
 
-import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 @Composable
 fun CategorySettingsScreen(
@@ -23,21 +39,22 @@ fun CategorySettingsScreen(
     onAddCategory: (String, String, LedgerType) -> Unit,
     onBack: () -> Unit
 ) {
+    BackHandler(onBack = onBack)
+
     val productivityCategories = categories.filter { it.ledgerType == LedgerType.PRODUCTIVITY }
     val foodCategories = categories.filter { it.ledgerType == LedgerType.FOOD }
 
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
 
-    Column(modifier = Modifier.fillMaxSize()) {
+        Spacer(modifier = Modifier.height(16.dp))
+        StickerHeader(title = "Categories", onBack = onBack)
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-            }
-            Text("Manage Categories", style = MaterialTheme.typography.titleLarge)
-        }
-
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
             item {
                 CategorySection(
                     title = "Productivity",
@@ -48,8 +65,6 @@ fun CategorySettingsScreen(
                     onAddCategory = onAddCategory
                 )
             }
-
-            item { Spacer(modifier = Modifier.height(24.dp)) }
 
             item {
                 CategorySection(
@@ -78,6 +93,7 @@ fun CategorySection(
     var newCategoryIcon by remember { mutableStateOf("📌") }
     var showIconPicker by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val c = StickerTheme.colors
 
     if (showIconPicker) {
         IconPickerDialog(
@@ -86,99 +102,143 @@ fun CategorySection(
         )
     }
 
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    Spacer(modifier = Modifier.height(8.dp))
+    StickerCard(modifier = Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Spacer(modifier = Modifier.height(12.dp))
 
-    categories.forEach { category ->
-        var isEditing by remember { mutableStateOf(false) }
-        var editedName by remember { mutableStateOf(category.name) }
-        var editedIcon by remember { mutableStateOf(category.icon) }
-        var showEditIconPicker by remember { mutableStateOf(false) }
+        categories.forEach { category ->
+            key(category.id) {
+                var isEditing by remember { mutableStateOf(false) }
+                var editedName by remember { mutableStateOf(category.name) }
+                var editedIcon by remember { mutableStateOf(category.icon) }
+                var showEditIconPicker by remember { mutableStateOf(false) }
 
-        if (showEditIconPicker) {
-            IconPickerDialog(
-                onIconSelected = { editedIcon = it },
-                onDismiss = { showEditIconPicker = false }
+                if (showEditIconPicker) {
+                    IconPickerDialog(
+                        onIconSelected = { editedIcon = it },
+                        onDismiss = { showEditIconPicker = false }
+                    )
+                }
+
+                if (isEditing) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            StickerButton(
+                                onClick = { showEditIconPicker = true },
+                                modifier = Modifier.size(56.dp),
+                                fill = categoryColor(category.id),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(editedIcon, style = MaterialTheme.typography.headlineSmall)
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            StickerTextField(
+                                value = editedName,
+                                onValueChange = { editedName = it },
+                                label = "Name",
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            StickerButton(
+                                onClick = {
+                                    editedName = category.name
+                                    editedIcon = category.icon
+                                    isEditing = false
+                                },
+                                fill = c.card,
+                                contentColor = c.ink
+                            ) {
+                                Text("Cancel", style = MaterialTheme.typography.labelLarge)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            StickerButton(
+                                onClick = {
+                                    if (editedName.isNotBlank()) {
+                                        onEditCategory(category, editedName.trim(), editedIcon)
+                                    }
+                                    isEditing = false
+                                },
+                                fill = c.mint
+                            ) {
+                                Text("Save", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StickerSwatch(emoji = category.icon, color = categoryColor(category.id))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = category.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StickerButton(
+                            onClick = { isEditing = true },
+                            fill = c.card,
+                            contentColor = c.ink,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Edit", style = MaterialTheme.typography.labelLarge)
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        StickerButton(
+                            onClick = { onDeleteCategory(category) },
+                            fill = c.pink,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Delete", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.Bottom) {
+            StickerButton(
+                onClick = { showIconPicker = true },
+                modifier = Modifier.size(56.dp),
+                fill = c.lilac,
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text(newCategoryIcon, style = MaterialTheme.typography.headlineSmall)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            StickerTextField(
+                value = newCategoryName,
+                onValueChange = { newCategoryName = it },
+                label = "New category",
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
             )
-        }
-
-        if (isEditing) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Spacer(modifier = Modifier.width(8.dp))
+            StickerButton(
+                onClick = {
+                    if (newCategoryName.isNotBlank()) {
+                        onAddCategory(newCategoryName.trim(), newCategoryIcon, ledgerType)
+                        newCategoryName = ""
+                        newCategoryIcon = "📌"
+                    }
+                },
+                fill = c.mint
             ) {
-                TextButton(onClick = { showEditIconPicker = true }) {
-                    Text(editedIcon, style = MaterialTheme.typography.headlineSmall)
-                }
-                OutlinedTextField(
-                    value = editedName,
-                    onValueChange = { editedName = it },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-                )
-                TextButton(onClick = {
-                    if (editedName.isNotBlank()) {
-                        onEditCategory(category, editedName.trim(), editedIcon)
-                    }
-                    isEditing = false
-                }) {
-                    Text("Save")
-                }
-                TextButton(onClick = {
-                    editedName = category.name
-                    editedIcon = category.icon
-                    isEditing = false
-                }) {
-                    Text("Cancel")
-                }
+                Text("Add", style = MaterialTheme.typography.labelLarge)
             }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(category.icon, style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = category.name)
-                }
-                Row {
-                    TextButton(onClick = { isEditing = true }) {
-                        Text("Edit")
-                    }
-                    TextButton(onClick = { onDeleteCategory(category) }) {
-                        Text("Delete")
-                    }
-                }
-            }
-        }
-    }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { showIconPicker = true }) {
-            Text(newCategoryIcon, style = MaterialTheme.typography.headlineSmall)
-        }
-        OutlinedTextField(
-            value = newCategoryName,
-            onValueChange = { newCategoryName = it },
-            label = { Text("New category") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-        )
-        TextButton(onClick = {
-            if (newCategoryName.isNotBlank()) {
-                onAddCategory(newCategoryName.trim(), newCategoryIcon, ledgerType)
-                newCategoryName = ""
-                newCategoryIcon = "📌"
-            }
-        }) {
-            Text("Add")
         }
     }
 }

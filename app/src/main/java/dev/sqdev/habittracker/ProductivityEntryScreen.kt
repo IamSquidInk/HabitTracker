@@ -1,24 +1,37 @@
 package dev.sqdev.habittracker
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
-
+import androidx.compose.ui.unit.dp
+import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 @Composable
 fun ProductivityEntryScreen(
@@ -30,6 +43,8 @@ fun ProductivityEntryScreen(
     onSaveAndAddAnother: ((Long, Int, Int, String?, String) -> Unit)? = null,
     onBack: () -> Unit
 ) {
+    BackHandler(onBack = onBack)
+
     var hours by remember { mutableStateOf(editingEntry?.hours?.toString() ?: "") }
     var minutes by remember { mutableStateOf(editingEntry?.minutes?.toString() ?: "") }
     var remark by remember { mutableStateOf(editingEntry?.note ?: "") }
@@ -38,6 +53,7 @@ fun ProductivityEntryScreen(
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val focusManager = LocalFocusManager.current
+    val c = StickerTheme.colors
 
     fun validated(): Pair<Int, Int>? {
         val h = hours.toIntOrNull() ?: 0
@@ -51,98 +67,60 @@ fun ProductivityEntryScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-            }
-        }
+        StickerHeader(
+            title = if (editingEntry == null) "New entry" else "Edit entry",
+            onBack = onBack
+        )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        Text("Select Category", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        categories.chunked(3).forEach { rowCategories ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowCategories.forEach { category ->
-                    val isSelected = category.id == selectedCategory?.id
-                    OutlinedButton(
-                        onClick = { onCategorySelected(category) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start
-                        ) {
-                            Text(category.icon, style = MaterialTheme.typography.headlineSmall)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(category.name, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-                repeat(3 - rowCategories.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text("Select Category", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
+            CategoryGrid(
+                categories = categories,
+                selectedCategory = selectedCategory,
+                onCategorySelected = onCategorySelected
+            )
         }
-
-        Spacer(modifier = Modifier.weight(1f))
 
         errorMessage?.let {
             Text(
                 text = it,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(vertical = 8.dp)
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                .padding(12.dp)
+        StickerCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth()) {
 
                 // Left column: Hrs/Min fields + numpad
                 Column(modifier = Modifier.weight(0.62f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            OutlinedTextField(
-                                value = hours,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Hrs") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = if (activeField == NumpadField.HOURS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    unfocusedBorderColor = if (activeField == NumpadField.HOURS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                )
-                            )
-                            Box(modifier = Modifier.matchParentSize().clickable { activeField = NumpadField.HOURS })
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            OutlinedTextField(
-                                value = minutes,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Min") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = if (activeField == NumpadField.MINUTES) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    unfocusedBorderColor = if (activeField == NumpadField.MINUTES) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                )
-                            )
-                            Box(modifier = Modifier.matchParentSize().clickable { activeField = NumpadField.MINUTES })
-                        }
+                        StickerValueField(
+                            label = "Hrs",
+                            value = hours,
+                            active = activeField == NumpadField.HOURS,
+                            onClick = { activeField = NumpadField.HOURS },
+                            modifier = Modifier.weight(1f)
+                        )
+                        StickerValueField(
+                            label = "Min",
+                            value = minutes,
+                            active = activeField == NumpadField.MINUTES,
+                            onClick = { activeField = NumpadField.MINUTES },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -170,11 +148,10 @@ fun ProductivityEntryScreen(
                     modifier = Modifier.weight(0.38f),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    OutlinedTextField(
+                    StickerTextField(
                         value = remark,
                         onValueChange = { remark = it },
-                        label = { Text("Remark") },
-                        singleLine = true,
+                        label = "Remark",
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
@@ -186,7 +163,7 @@ fun ProductivityEntryScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Button(
+                    StickerButton(
                         onClick = {
                             val h = hours.toIntOrNull() ?: 0
                             val m = minutes.toIntOrNull() ?: 0
@@ -202,14 +179,15 @@ fun ProductivityEntryScreen(
                             }
                         },
                         enabled = selectedCategory != null && (hours.isNotEmpty() || minutes.isNotEmpty()),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        fill = c.mint
                     ) {
                         Icon(Icons.Default.Check, contentDescription = "Save")
                     }
 
                     if (editingEntry == null && onSaveAndAddAnother != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        Spacer(modifier = Modifier.height(4.dp))
+                        StickerButton(
                             onClick = {
                                 validated()?.let { (h, m) ->
                                     selectedCategory?.let { category ->
@@ -222,7 +200,8 @@ fun ProductivityEntryScreen(
                                 }
                             },
                             enabled = selectedCategory != null && (hours.isNotEmpty() || minutes.isNotEmpty()),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            fill = c.lilac
                         ) {
                             Icon(Icons.Default.PlaylistAdd, contentDescription = "Save and add another")
                         }

@@ -2,5 +2,10 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="$PROJECT_DIR$" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../Trivago" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../UmbrellaReminder" vcs="Git" />
+    <mapping directory="$USER_HOME$/DioptraScan" vcs="Git" />
+    <mapping directory="$USER_HOME$/GameMakerProjects/LEGACY_DEMO" vcs="Git" />
+    <mapping directory="$USER_HOME$/Kokoro-FastAPI" vcs="Git" />
   </component>
 </project>

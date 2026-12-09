@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import androidx.compose.ui.graphics.Color
 
 enum class SelectedLedger { PRODUCTIVITY, FOOD }
 
@@ -205,6 +206,66 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     fun updateFoodEntry(entry: FoodEntry, categoryId: Long, name: String, note: String?) {
         viewModelScope.launch {
             db.foodEntryDao().update(entry.copy(categoryId = categoryId, name = name, note = note))
+        }
+    }
+
+    val productivityReportData: StateFlow<List<DonutSlice>> = productivityEntries
+        .combine(categories) { entries, cats -> Pair(entries, cats) }
+        .map { (entries, cats) ->
+            val currentMonth = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            val thisMonthEntries = entries.filter { it.date.startsWith(currentMonth) }
+
+            val minutesByCategory = thisMonthEntries
+                .groupBy { it.categoryId }
+                .mapValues { (_, entriesForCategory) ->
+                    entriesForCategory.sumOf { it.hours * 60 + it.minutes }
+                }
+
+            buildTopSlices(minutesByCategory, cats)
+        }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val foodReportData: StateFlow<List<DonutSlice>> = foodEntries
+        .combine(categories) { entries, cats -> Pair(entries, cats) }
+        .map { (entries, cats) ->
+            val currentMonth = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            val thisMonthEntries = entries.filter { it.date.startsWith(currentMonth) }
+
+            val countByCategory = thisMonthEntries
+                .groupBy { it.categoryId }
+                .mapValues { (_, entriesForCategory) -> entriesForCategory.size }
+
+            buildTopSlices(countByCategory, cats)
+        }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private fun buildTopSlices(valueByCategoryId: Map<Long, Int>, cats: Map<Long, Category>): List<DonutSlice> {
+        val sorted = valueByCategoryId.entries.sortedByDescending { it.value }
+        val top = sorted.take(5)
+        val rest = sorted.drop(5)
+
+        val slices = top.map { (categoryId, value) ->
+            val category = cats[categoryId]
+            DonutSlice(
+                label = category?.name ?: "Unknown",
+                icon = category?.icon ?: "❓",
+                value = value.toFloat(),
+                color = categoryColor(categoryId)
+            )
+        }
+
+        val otherTotal = rest.sumOf { it.value }
+        return if (otherTotal > 0) {
+            slices + DonutSlice(
+                label = "Other",
+                icon = "➕",
+                value = otherTotal.toFloat(),
+                color = Color(0xFFB0B0B0)
+            )
+        } else {
+            slices
         }
     }
 

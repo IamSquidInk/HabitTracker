@@ -1,17 +1,24 @@
 package dev.sqdev.habittracker
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 @Composable
 fun TimeNumpad(
     onDigitPress: (String) -> Unit,
     onBackspace: () -> Unit
 ) {
-    Column {
+    val c = StickerTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val rows = listOf(
             listOf("1", "2", "3"),
             listOf("4", "5", "6"),
@@ -23,13 +30,17 @@ fun TimeNumpad(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { key ->
                     if (key.isNotEmpty()) {
-                        Button(
+                        val isBackspace = key == "⌫"
+                        StickerButton(
                             onClick = {
-                                if (key == "⌫") onBackspace() else onDigitPress(key)
+                                if (isBackspace) onBackspace() else onDigitPress(key)
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            fill = if (isBackspace) c.pink else c.card,
+                            contentColor = if (isBackspace) c.onPastel else c.ink,
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
                         ) {
-                            Text(key)
+                            Text(key, style = MaterialTheme.typography.titleMedium)
                         }
                     } else {
                         Spacer(modifier = Modifier.weight(1f))

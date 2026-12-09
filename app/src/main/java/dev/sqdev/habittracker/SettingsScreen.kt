@@ -1,13 +1,22 @@
 package dev.sqdev.habittracker
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 @Composable
 fun SettingsScreen(
@@ -16,33 +25,48 @@ fun SettingsScreen(
     onManageCategories: () -> Unit,
     onBack: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    BackHandler(onBack = onBack)
+    val c = StickerTheme.colors
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        StickerHeader(title = "Settings")
+
+        StickerCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StickerSwatch(emoji = "🌙", color = c.lilac)
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    "Dark theme",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                StickerToggle(checked = isDarkTheme, onCheckedChange = { onToggleTheme() })
             }
-            Text("Settings", style = MaterialTheme.typography.titleLarge)
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        StickerCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp),
+            onClick = onManageCategories
         ) {
-            Text("Theme: ${if (isDarkTheme) "Dark" else "Light"}")
-            Switch(checked = isDarkTheme, onCheckedChange = { onToggleTheme() })
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Button(
-            onClick = onManageCategories,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Manage Categories")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StickerSwatch(emoji = "🏷️", color = c.mint)
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    "Manage categories",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                Text("›", style = MaterialTheme.typography.titleLarge)
+            }
         }
     }
 }

@@ -1,22 +1,37 @@
 package dev.sqdev.habittracker
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 @Composable
 fun FoodEntryScreen(
@@ -28,92 +43,75 @@ fun FoodEntryScreen(
     onSaveAndAddAnother: ((Long, String, String?, String) -> Unit)? = null,
     onBack: () -> Unit
 ) {
+    BackHandler(onBack = onBack)
+
     var mealName by remember { mutableStateOf(editingEntry?.name ?: "") }
     var remark by remember { mutableStateOf(editingEntry?.note ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val focusManager = LocalFocusManager.current
+    val c = StickerTheme.colors
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-            }
-        }
+        StickerHeader(
+            title = if (editingEntry == null) "New meal" else "Edit meal",
+            onBack = onBack
+        )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        Text("Select Meal Type", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        categories.chunked(3).forEach { rowCategories ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowCategories.forEach { category ->
-                    val isSelected = category.id == selectedCategory?.id
-                    OutlinedButton(
-                        onClick = { onCategorySelected(category) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start
-                        ) {
-                            Text(category.icon, style = MaterialTheme.typography.headlineSmall)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(category.name, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-                repeat(3 - rowCategories.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text("Select Meal Type", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
+            CategoryGrid(
+                categories = categories,
+                selectedCategory = selectedCategory,
+                onCategorySelected = onCategorySelected
+            )
         }
-
-        Spacer(modifier = Modifier.weight(1f))
 
         errorMessage?.let {
             Text(
                 text = it,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(vertical = 8.dp)
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                .padding(12.dp)
+        StickerCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth()) {
 
                 // Left column: meal name + remark
                 Column(modifier = Modifier.weight(0.62f)) {
-                    OutlinedTextField(
+                    StickerTextField(
                         value = mealName,
                         onValueChange = { mealName = it },
-                        label = { Text("What did you eat?") },
+                        label = "What did you eat?",
                         modifier = Modifier.fillMaxWidth(),
+                        singleLine = false,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    OutlinedTextField(
+                    StickerTextField(
                         value = remark,
                         onValueChange = { remark = it },
-                        label = { Text("Remark") },
+                        label = "Remark",
                         modifier = Modifier.fillMaxWidth(),
+                        singleLine = false,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
                     )
@@ -130,7 +128,7 @@ fun FoodEntryScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Button(
+                    StickerButton(
                         onClick = {
                             when {
                                 selectedCategory == null -> errorMessage = "Please select a meal type"
@@ -141,14 +139,15 @@ fun FoodEntryScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        fill = c.mint
                     ) {
                         Icon(Icons.Default.Check, contentDescription = "Save")
                     }
 
                     if (editingEntry == null && onSaveAndAddAnother != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        Spacer(modifier = Modifier.height(4.dp))
+                        StickerButton(
                             onClick = {
                                 when {
                                     selectedCategory == null -> errorMessage = "Please select a meal type"
@@ -161,7 +160,8 @@ fun FoodEntryScreen(
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            fill = c.lilac
                         ) {
                             Icon(Icons.Default.AddCircle, contentDescription = "Save and add another")
                         }
