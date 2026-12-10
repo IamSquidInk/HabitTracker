@@ -10,6 +10,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -105,7 +108,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
             icon = category?.icon ?: "❓",
             accent = categoryColor(entry.categoryId),
             title = category?.name ?: "Unknown",
-            trailing = "${entry.hours}h ${entry.minutes}m",
+            trailing = legacyDuration(entry),
             details = listOf(
                 "Date" to entry.date,
                 "Time" to entry.time,
@@ -176,18 +179,17 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     selectedCategory = selectedCategory,
                     onCategorySelected = { selectedCategory = it },
                     editingEntry = editingProductivityEntry,
-                    onSave = { categoryId, hours, minutes, note, date ->
-                        val entry = editingProductivityEntry
-                        if (entry != null) {
-                            viewModel.updateProductivityEntry(entry, categoryId, hours, minutes, note, date)
-                        } else {
-                            viewModel.addProductivityEntry(categoryId, hours, minutes, note, date)
-                        }
+                    onRecord = { categoryId ->
+                        viewModel.logTask(categoryId)
                         editingProductivityEntry = null
                         viewModel.closeEntryScreen()
                     },
-                    onSaveAndAddAnother = { categoryId, hours, minutes, note, date ->
-                        viewModel.addProductivityEntry(categoryId, hours, minutes, note, date)
+                    onSaveEdit = { categoryId, note, date ->
+                        editingProductivityEntry?.let { entry ->
+                            viewModel.updateProductivityEntry(entry, categoryId, entry.hours, entry.minutes, note, date)
+                        }
+                        editingProductivityEntry = null
+                        viewModel.closeEntryScreen()
                     },
                     onBack = {
                         editingProductivityEntry = null
@@ -231,7 +233,8 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                 categories = categories.values.toList(),
                 onDeleteCategory = { category -> viewModel.requestDeleteCategory(category) },
                 onEditCategory = { category, newName, newIcon -> viewModel.updateCategory(category, newName, newIcon) },
-                onAddCategory = { name, icon, ledgerType -> viewModel.addCategory(name, icon, ledgerType) },
+                onAddCategory = { name, icon, ledgerType, section -> viewModel.addCategory(name, icon, ledgerType, section) },
+                onMoveCategory = { category, section -> viewModel.setCategorySection(category, section) },
                 onBack = { viewModel.closeCategoryManagement() }
             )
         } else {
@@ -297,7 +300,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                                                         icon = category?.icon ?: "❓",
                                                         categoryName = category?.name ?: "Unknown",
                                                         note = entry.note,
-                                                        trailing = "${entry.hours}h ${entry.minutes}m",
+                                                        trailing = legacyDuration(entry),
                                                         onClick = { selectedProductivityEntry = entry }
                                                     )
                                                 }
@@ -350,7 +353,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                 radius = 18.dp,
                 contentPadding = PaddingValues(0.dp)
             ) {
-                Text("+", style = MaterialTheme.typography.headlineLarge)
+                Icon(Icons.Default.Add, contentDescription = "Add entry", modifier = Modifier.size(32.dp))
             }
         }
 
@@ -372,14 +375,17 @@ fun SummaryCard(ledger: SelectedLedger, viewModel: LedgerViewModel) {
     ) {
         when (ledger) {
             SelectedLedger.PRODUCTIVITY -> {
-                val (hrs, mins) = viewModel.currentMonthProductivityStats.collectAsState().value
-                Text("$monthLabel - PRODUCTIVITY", style = MaterialTheme.typography.labelMedium)
-                Text("$hrs HRS   $mins MIN", style = MaterialTheme.typography.headlineMedium)
+                val count = viewModel.currentMonthProductivityCount.collectAsState().value
+                Text("$monthLabel - TASKS DONE", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (count == 1) "1 TASK" else "$count TASKS",
+                    style = MaterialTheme.typography.headlineMedium
+                )
             }
             SelectedLedger.FOOD -> {
                 val count = viewModel.currentMonthFoodCount.collectAsState().value
                 Text("$monthLabel - MEALS", style = MaterialTheme.typography.labelMedium)
-                Text("TOTAL MEAL LOGGED | $count", style = MaterialTheme.typography.headlineMedium)
+                Text("TOTAL MEALS LOGGED | $count", style = MaterialTheme.typography.headlineMedium)
             }
         }
     }
@@ -465,3 +471,7 @@ fun EntryContent(
         }
     }
 }
+
+// Entries logged before the switch to task counting still carry a duration; new ones have none
+fun legacyDuration(entry: ProductivityEntry): String =
+    if (entry.hours > 0 || entry.minutes > 0) "${entry.hours}h ${entry.minutes}m" else ""

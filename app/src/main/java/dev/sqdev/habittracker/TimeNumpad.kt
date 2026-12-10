@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +43,11 @@ fun TimeNumpad(
                             contentColor = if (isBackspace) c.onPastel else c.ink,
                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
                         ) {
-                            Text(key, style = MaterialTheme.typography.titleMedium)
+                            if (isBackspace) {
+                                Icon(Icons.Default.Backspace, contentDescription = "Delete")
+                            } else {
+                                Text(key, style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     } else {
                         Spacer(modifier = Modifier.weight(1f))

@@ -89,15 +89,26 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    val currentMonthProductivityStats: StateFlow<Pair<Int, Int>> = productivityEntries
+    // Productivity is now a task counter: every logged task counts as one
+    val currentMonthProductivityCount: StateFlow<Int> = productivityEntries
         .map { entries ->
             val currentMonth = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault())
                 .format(java.util.Date())
-            val thisMonthEntries = entries.filter { it.date.startsWith(currentMonth) }
-            val totalMinutes = thisMonthEntries.sumOf { it.hours * 60 + it.minutes }
-            Pair(totalMinutes / 60, totalMinutes % 60)
+            entries.count { it.date.startsWith(currentMonth) }
         }
-        .stateIn(viewModelScope, SharingStarted.Lazily, Pair(0, 0))
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    // One tap on a task (after the "Record this task?" confirmation)
+    fun logTask(categoryId: Long) {
+        addProductivityEntry(categoryId, 0, 0, null, todayDateString())
+    }
+
+    // Moving a task between sections by hand also turns off the monthly auto promote/demote for it
+    fun setCategorySection(category: Category, section: TaskSection) {
+        viewModelScope.launch {
+            db.categoryDao().update(category.copy(section = section, autoManaged = false))
+        }
+    }
 
     val currentMonthFoodCount: StateFlow<Int> = foodEntries
         .map { entries ->
@@ -158,14 +169,22 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         _pendingDeleteCategory.value = null
     }
 
-    fun addCategory(name: String, icon: String, ledgerType: LedgerType) {
+    fun addCategory(
+        name: String,
+        icon: String,
+        ledgerType: LedgerType,
+        section: TaskSection = TaskSection.UNIQUE
+    ) {
         viewModelScope.launch {
             db.categoryDao().insert(
                 Category(
                     name = name,
                     icon = icon,
                     ledgerType = ledgerType,
-                    isCustom = true
+                    isCustom = true,
+                    section = section,
+                    // a chore you add straight into "Usual chores" is a manual placement, so it stays there
+                    autoManaged = section == TaskSection.UNIQUE
                 )
             )
         }
@@ -216,13 +235,11 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                 .format(java.util.Date())
             val thisMonthEntries = entries.filter { it.date.startsWith(currentMonth) }
 
-            val minutesByCategory = thisMonthEntries
+            val countByCategory = thisMonthEntries
                 .groupBy { it.categoryId }
-                .mapValues { (_, entriesForCategory) ->
-                    entriesForCategory.sumOf { it.hours * 60 + it.minutes }
-                }
+                .mapValues { (_, entriesForCategory) -> entriesForCategory.size }
 
-            buildTopSlices(minutesByCategory, cats)
+            buildTopSlices(countByCategory, cats)
         }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 

@@ -1,7 +1,6 @@
 package dev.sqdev.habittracker
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,42 +31,73 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
+/**
+ * New entry: tap a task, confirm "Record this task?", done.
+ * When editingEntry != null this is the edit screen instead: pick the task, remark and date, then save.
+ */
 @Composable
 fun ProductivityEntryScreen(
     categories: List<Category>,
-    onCategorySelected: (Category) -> Unit,
     selectedCategory: Category?,
+    onCategorySelected: (Category) -> Unit,
     editingEntry: ProductivityEntry? = null,
-    onSave: (Long, Int, Int, String?, String) -> Unit,
-    onSaveAndAddAnother: ((Long, Int, Int, String?, String) -> Unit)? = null,
+    onRecord: (Long) -> Unit,
+    onSaveEdit: (Long, String?, String) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
-    var hours by remember { mutableStateOf(editingEntry?.hours?.toString() ?: "") }
-    var minutes by remember { mutableStateOf(editingEntry?.minutes?.toString() ?: "") }
+    val c = StickerTheme.colors
+    val focusManager = LocalFocusManager.current
+
+    val usualChores = categories.filter { it.section == TaskSection.USUAL }
+    val uniqueActivities = categories.filter { it.section == TaskSection.UNIQUE }
+
+    var pendingTask by remember { mutableStateOf<Category?>(null) }
     var remark by remember { mutableStateOf(editingEntry?.note ?: "") }
-    var activeField by remember { mutableStateOf(NumpadField.HOURS) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
-    val focusManager = LocalFocusManager.current
-    val c = StickerTheme.colors
+    val isEditing = editingEntry != null
+    val onTaskTap: (Category) -> Unit = { task ->
+        if (isEditing) onCategorySelected(task) else pendingTask = task
+    }
 
-    fun validated(): Pair<Int, Int>? {
-        val h = hours.toIntOrNull() ?: 0
-        val m = minutes.toIntOrNull() ?: 0
-        return when {
-            h !in 0..23 -> { errorMessage = "Hours must be between 0 and 23"; null }
-            m !in 0..59 -> { errorMessage = "Minutes must be between 0 and 59"; null }
-            else -> { errorMessage = null; Pair(h, m) }
+    pendingTask?.let { task ->
+        StickerDialog(
+            onDismissRequest = { pendingTask = null },
+            title = "Record this task?",
+            buttons = {
+                StickerButton(
+                    onClick = { pendingTask = null },
+                    fill = c.card,
+                    contentColor = c.ink
+                ) {
+                    Text("No", style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                StickerButton(
+                    onClick = {
+                        pendingTask = null
+                        onRecord(task.id)
+                    },
+                    fill = c.mint
+                ) {
+                    Text("Yes", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StickerSwatch(emoji = task.icon, color = categoryColor(task.id))
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(task.name, style = MaterialTheme.typography.titleSmall)
+            }
         }
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
 
         StickerHeader(
-            title = if (editingEntry == null) "New entry" else "Edit entry",
+            title = if (isEditing) "Edit entry" else "Record a task",
             onBack = onBack
         )
 
@@ -80,134 +109,79 @@ fun ProductivityEntryScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
         ) {
-            Text("Select Category", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            CategoryGrid(
-                categories = categories,
+            TaskSectionBlock(
+                title = "Usual chores",
+                tasks = usualChores,
                 selectedCategory = selectedCategory,
-                onCategorySelected = onCategorySelected
+                onTaskTap = onTaskTap
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            TaskSectionBlock(
+                title = "Unique activities",
+                tasks = uniqueActivities,
+                selectedCategory = selectedCategory,
+                onTaskTap = onTaskTap
             )
         }
 
-        errorMessage?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        }
-
-        StickerCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(12.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-
-                // Left column: Hrs/Min fields + numpad
-                Column(modifier = Modifier.weight(0.62f)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StickerValueField(
-                            label = "Hrs",
-                            value = hours,
-                            active = activeField == NumpadField.HOURS,
-                            onClick = { activeField = NumpadField.HOURS },
-                            modifier = Modifier.weight(1f)
-                        )
-                        StickerValueField(
-                            label = "Min",
-                            value = minutes,
-                            active = activeField == NumpadField.MINUTES,
-                            onClick = { activeField = NumpadField.MINUTES },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    TimeNumpad(
-                        onDigitPress = { digit ->
-                            if (activeField == NumpadField.HOURS) {
-                                val newValue = (hours + digit).toIntOrNull() ?: 0
-                                hours = if (newValue > 23) "23" else newValue.toString()
-                            } else {
-                                val newValue = (minutes + digit).toIntOrNull() ?: 0
-                                minutes = if (newValue > 59) "59" else newValue.toString()
-                            }
-                        },
-                        onBackspace = {
-                            if (activeField == NumpadField.HOURS) hours = hours.dropLast(1) else minutes = minutes.dropLast(1)
-                        }
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Right column: Remark + Date + Save buttons
-                Column(
-                    modifier = Modifier.weight(0.38f),
-                    horizontalAlignment = Alignment.CenterHorizontally
+        if (isEditing) {
+            Spacer(modifier = Modifier.height(8.dp))
+            StickerCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp)
+            ) {
+                StickerTextField(
+                    value = remark,
+                    onValueChange = { remark = it },
+                    label = "Remark",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StickerTextField(
-                        value = remark,
-                        onValueChange = { remark = it },
-                        label = "Remark",
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    DatePickerField(date = entryDate, onDateChange = { entryDate = it })
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
+                    Column(modifier = Modifier.weight(1f)) {
+                        DatePickerField(date = entryDate, onDateChange = { entryDate = it })
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
                     StickerButton(
                         onClick = {
-                            val h = hours.toIntOrNull() ?: 0
-                            val m = minutes.toIntOrNull() ?: 0
-                            when {
-                                h !in 0..23 -> errorMessage = "Hours must be between 0 and 23"
-                                m !in 0..59 -> errorMessage = "Minutes must be between 0 and 59"
-                                else -> {
-                                    errorMessage = null
-                                    selectedCategory?.let { category ->
-                                        onSave(category.id, h, m, remark.ifBlank { null }, entryDate)
-                                    }
-                                }
-                            }
+                            selectedCategory?.let { onSaveEdit(it.id, remark.ifBlank { null }, entryDate) }
                         },
-                        enabled = selectedCategory != null && (hours.isNotEmpty() || minutes.isNotEmpty()),
-                        modifier = Modifier.fillMaxWidth(),
+                        enabled = selectedCategory != null,
                         fill = c.mint
                     ) {
                         Icon(Icons.Default.Check, contentDescription = "Save")
                     }
-
-                    if (editingEntry == null && onSaveAndAddAnother != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        StickerButton(
-                            onClick = {
-                                validated()?.let { (h, m) ->
-                                    selectedCategory?.let { category ->
-                                        onSaveAndAddAnother(category.id, h, m, remark.ifBlank { null }, entryDate)
-                                        hours = ""
-                                        minutes = ""
-                                        remark = ""
-                                        activeField = NumpadField.HOURS
-                                    }
-                                }
-                            },
-                            enabled = selectedCategory != null && (hours.isNotEmpty() || minutes.isNotEmpty()),
-                            modifier = Modifier.fillMaxWidth(),
-                            fill = c.lilac
-                        ) {
-                            Icon(Icons.Default.PlaylistAdd, contentDescription = "Save and add another")
-                        }
-                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TaskSectionBlock(
+    title: String,
+    tasks: List<Category>,
+    selectedCategory: Category?,
+    onTaskTap: (Category) -> Unit
+) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    Spacer(modifier = Modifier.height(8.dp))
+    if (tasks.isEmpty()) {
+        Text(
+            "Nothing here yet. Add tasks in Settings > Manage categories.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = StickerTheme.colors.muted
+        )
+    } else {
+        CategoryGrid(
+            categories = tasks,
+            selectedCategory = selectedCategory,
+            onCategorySelected = onTaskTap
+        )
     }
 }

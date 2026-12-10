@@ -58,10 +58,47 @@ fun IconPickerDialog(
         }
     ) {
         LazyColumn(modifier = Modifier.height(360.dp)) {
+
+            // Material icons first
+            MATERIAL_ICON_SECTIONS.forEach { (label, names) ->
+                item {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c.muted,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                    )
+                }
+                item {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(6),
+                        modifier = Modifier.height((56 * ((names.size + 5) / 6)).dp)
+                    ) {
+                        items(names) { name ->
+                            Box(
+                                modifier = Modifier
+                                    .height(56.dp)
+                                    .padding(3.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(c.bg)
+                                    .clickable {
+                                        onIconSelected(name)
+                                        onDismiss()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CategoryIcon(name, tint = c.ink, size = 28.dp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Then your emoji sections
             ICON_CATEGORIES.forEach { section ->
                 item {
                     Text(
-                        text = section.label,
+                        text = "Emoji: ${section.label}",
                         style = MaterialTheme.typography.labelLarge,
                         color = c.muted,
                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
@@ -85,7 +122,7 @@ fun IconPickerDialog(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(icon, style = MaterialTheme.typography.headlineSmall)
+                                CategoryIcon(icon, tint = c.ink, size = 30.dp)
                             }
                         }
                     }

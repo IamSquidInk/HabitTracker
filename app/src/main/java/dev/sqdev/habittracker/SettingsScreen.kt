@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +44,7 @@ fun SettingsScreen(
             contentPadding = PaddingValues(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StickerSwatch(emoji = "🌙", color = c.lilac)
+                StickerSwatch(emoji = "Bedtime", color = c.lilac)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     "Dark theme",
@@ -58,14 +61,14 @@ fun SettingsScreen(
             onClick = onManageCategories
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StickerSwatch(emoji = "🏷️", color = c.mint)
+                StickerSwatch(emoji = "Category", color = c.mint)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     "Manage categories",
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f)
                 )
-                Text("›", style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
             }
         }
     }

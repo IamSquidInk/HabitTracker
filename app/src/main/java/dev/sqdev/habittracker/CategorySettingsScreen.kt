@@ -36,12 +36,14 @@ fun CategorySettingsScreen(
     categories: List<Category>,
     onDeleteCategory: (Category) -> Unit,
     onEditCategory: (Category, String, String) -> Unit,
-    onAddCategory: (String, String, LedgerType) -> Unit,
+    onAddCategory: (String, String, LedgerType, TaskSection) -> Unit,
+    onMoveCategory: (Category, TaskSection) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
-    val productivityCategories = categories.filter { it.ledgerType == LedgerType.PRODUCTIVITY }
+    val usualChores = categories.filter { it.ledgerType == LedgerType.PRODUCTIVITY && it.section == TaskSection.USUAL }
+    val uniqueActivities = categories.filter { it.ledgerType == LedgerType.PRODUCTIVITY && it.section == TaskSection.UNIQUE }
     val foodCategories = categories.filter { it.ledgerType == LedgerType.FOOD }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -57,12 +59,27 @@ fun CategorySettingsScreen(
         ) {
             item {
                 CategorySection(
-                    title = "Productivity",
-                    categories = productivityCategories,
+                    title = "Usual chores",
+                    categories = usualChores,
                     ledgerType = LedgerType.PRODUCTIVITY,
+                    taskSection = TaskSection.USUAL,
                     onDeleteCategory = onDeleteCategory,
                     onEditCategory = onEditCategory,
-                    onAddCategory = onAddCategory
+                    onAddCategory = onAddCategory,
+                    onMoveCategory = onMoveCategory
+                )
+            }
+
+            item {
+                CategorySection(
+                    title = "Unique activities",
+                    categories = uniqueActivities,
+                    ledgerType = LedgerType.PRODUCTIVITY,
+                    taskSection = TaskSection.UNIQUE,
+                    onDeleteCategory = onDeleteCategory,
+                    onEditCategory = onEditCategory,
+                    onAddCategory = onAddCategory,
+                    onMoveCategory = onMoveCategory
                 )
             }
 
@@ -71,9 +88,11 @@ fun CategorySettingsScreen(
                     title = "Food",
                     categories = foodCategories,
                     ledgerType = LedgerType.FOOD,
+                    taskSection = null,
                     onDeleteCategory = onDeleteCategory,
                     onEditCategory = onEditCategory,
-                    onAddCategory = onAddCategory
+                    onAddCategory = onAddCategory,
+                    onMoveCategory = onMoveCategory
                 )
             }
         }
@@ -85,12 +104,14 @@ fun CategorySection(
     title: String,
     categories: List<Category>,
     ledgerType: LedgerType,
+    taskSection: TaskSection?,
     onDeleteCategory: (Category) -> Unit,
     onEditCategory: (Category, String, String) -> Unit,
-    onAddCategory: (String, String, LedgerType) -> Unit
+    onAddCategory: (String, String, LedgerType, TaskSection) -> Unit,
+    onMoveCategory: (Category, TaskSection) -> Unit
 ) {
     var newCategoryName by remember { mutableStateOf("") }
-    var newCategoryIcon by remember { mutableStateOf("📌") }
+    var newCategoryIcon by remember { mutableStateOf("Star") }
     var showIconPicker by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val c = StickerTheme.colors
@@ -129,7 +150,7 @@ fun CategorySection(
                                 fill = categoryColor(category.id),
                                 contentPadding = PaddingValues(0.dp)
                             ) {
-                                Text(editedIcon, style = MaterialTheme.typography.headlineSmall)
+                                CategoryIcon(editedIcon, size = 30.dp)
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             StickerTextField(
@@ -142,6 +163,23 @@ fun CategorySection(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
+                        if (taskSection != null) {
+                            val target = if (taskSection == TaskSection.USUAL) TaskSection.UNIQUE else TaskSection.USUAL
+                            StickerButton(
+                                onClick = {
+                                    onMoveCategory(category, target)
+                                    isEditing = false
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                fill = c.lilac
+                            ) {
+                                Text(
+                                    if (target == TaskSection.USUAL) "Move to Usual chores" else "Move to Unique activities",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
@@ -215,7 +253,7 @@ fun CategorySection(
                 fill = c.lilac,
                 contentPadding = PaddingValues(0.dp)
             ) {
-                Text(newCategoryIcon, style = MaterialTheme.typography.headlineSmall)
+                CategoryIcon(newCategoryIcon, size = 30.dp)
             }
             Spacer(modifier = Modifier.width(8.dp))
             StickerTextField(
@@ -230,9 +268,9 @@ fun CategorySection(
             StickerButton(
                 onClick = {
                     if (newCategoryName.isNotBlank()) {
-                        onAddCategory(newCategoryName.trim(), newCategoryIcon, ledgerType)
+                        onAddCategory(newCategoryName.trim(), newCategoryIcon, ledgerType, taskSection ?: TaskSection.UNIQUE)
                         newCategoryName = ""
-                        newCategoryIcon = "📌"
+                        newCategoryIcon = "Star"
                     }
                 },
                 fill = c.mint

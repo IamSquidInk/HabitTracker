@@ -30,8 +30,8 @@ fun ReportsScreen(
         java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault()).format(java.util.Date())
     }
 
-    // Productivity slice values are minutes; food slice values are meal counts
-    val totalMinutes = productivitySlices.sumOf { it.value.toDouble() }.toInt()
+    // Slice values are task counts (productivity) and meal counts (food)
+    val totalTasks = productivitySlices.sumOf { it.value.toDouble() }.toInt()
     val totalMeals = foodSlices.sumOf { it.value.toDouble() }.toInt()
 
     Column(
@@ -57,7 +57,7 @@ fun ReportsScreen(
             Spacer(modifier = Modifier.height(12.dp))
             DonutChart(
                 slices = productivitySlices,
-                centerLabel = if (totalMinutes > 0) "${totalMinutes / 60}h ${totalMinutes % 60}m" else null
+                centerLabel = if (totalTasks > 0) "$totalTasks tasks" else null
             )
         }
 

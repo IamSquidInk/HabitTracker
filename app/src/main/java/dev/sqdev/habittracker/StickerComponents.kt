@@ -197,7 +197,7 @@ fun StickerSwatch(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(emoji, style = MaterialTheme.typography.titleMedium)
+        CategoryIcon(emoji, tint = c.onPastel)
     }
 }
 
@@ -358,7 +358,7 @@ fun CategoryGrid(
                     contentColor = if (selected) c.onPastel else c.ink,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                 ) {
-                    Text(category.icon, style = MaterialTheme.typography.titleMedium)
+                    CategoryIcon(category.icon, size = 22.dp)
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         category.name,
@@ -403,6 +403,7 @@ fun StickerToggle(
     ) {
         Box(
             modifier = Modifier
+                .align(Alignment.CenterStart)
                 .offset(x = knobOffset)
                 .size(18.dp)
                 .background(if (checked) c.onPastel else c.ink, CircleShape)

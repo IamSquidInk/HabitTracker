@@ -8,6 +8,11 @@ enum class LedgerType {
     FOOD
 }
 
+enum class TaskSection {
+    USUAL,   // Usual chores
+    UNIQUE   // Unique activities
+}
+
 @Entity(tableName = "categories")
 
 data class Category(
@@ -17,5 +22,8 @@ data class Category(
     val icon: String,
     val ledgerType: LedgerType,
     val isCustom: Boolean = true,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    val section: TaskSection = TaskSection.UNIQUE,
+    // false = the monthly promote/demote check leaves this task alone (default chores, or moved by hand)
+    val autoManaged: Boolean = true
 )
