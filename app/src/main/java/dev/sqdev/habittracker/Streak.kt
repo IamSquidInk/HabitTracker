@@ -34,16 +34,40 @@ fun computeStreak(loggedDates: Set<String>, graceDays: Int = STREAK_GRACE_DAYS):
     return streak
 }
 
-data class StreakDay(val dateKey: String, val label: String, val isToday: Boolean)
+enum class DayStatus { LOGGED, REST, MISSED, TODAY_LOGGED, TODAY_OPEN }
 
-/** The last 7 days, oldest first, ending with today. */
-fun lastSevenDays(): List<StreakDay> {
+data class StreakDay(val label: String, val status: DayStatus, val isToday: Boolean)
+
+/**
+ * The last 7 days, oldest first, ending with today.
+ * A missed day shows as a "rest" day when it sits between two logged days (or right before today),
+ * which is exactly the gap the streak forgives.
+ */
+fun lastSevenDays(loggedDates: Set<String>, graceDays: Int = STREAK_GRACE_DAYS): List<StreakDay> {
     val labelFormat = SimpleDateFormat("EEEEE", Locale.getDefault())
     val day = Calendar.getInstance()
-    day.add(Calendar.DAY_OF_YEAR, -6)
-    return (0..6).map { index ->
-        val entry = StreakDay(keyFor(day), labelFormat.format(day.time), index == 6)
+    day.add(Calendar.DAY_OF_YEAR, -7)   // one extra day before the week, only used as a neighbor
+
+    val keys = mutableListOf<String>()
+    val labels = mutableListOf<String>()
+    repeat(8) {
+        keys.add(keyFor(day))
+        labels.add(labelFormat.format(day.time))
         day.add(Calendar.DAY_OF_YEAR, 1)
-        entry
+    }
+
+    return (1..7).map { i ->
+        val logged = loggedDates.contains(keys[i])
+        val isToday = i == 7
+        val status = when {
+            isToday && logged -> DayStatus.TODAY_LOGGED
+            isToday -> DayStatus.TODAY_OPEN
+            logged -> DayStatus.LOGGED
+            graceDays >= 1 &&
+                    loggedDates.contains(keys[i - 1]) &&
+                    (i == 6 || loggedDates.contains(keys[i + 1])) -> DayStatus.REST
+            else -> DayStatus.MISSED
+        }
+        StreakDay(labels[i], status, isToday)
     }
 }
