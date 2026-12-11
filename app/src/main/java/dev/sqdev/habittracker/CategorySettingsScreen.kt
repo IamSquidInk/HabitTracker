@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,7 +47,7 @@ fun CategorySettingsScreen(
     val uniqueActivities = categories.filter { it.ledgerType == LedgerType.PRODUCTIVITY && it.section == TaskSection.UNIQUE }
     val foodCategories = categories.filter { it.ledgerType == LedgerType.FOOD }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
 
         Spacer(modifier = Modifier.height(16.dp))
         StickerHeader(title = "Categories", onBack = onBack)

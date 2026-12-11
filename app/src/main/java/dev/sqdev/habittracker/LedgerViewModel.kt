@@ -10,6 +10,14 @@ import androidx.compose.ui.graphics.Color
 
 enum class SelectedLedger { PRODUCTIVITY, FOOD }
 
+// One promotion or demotion (promotions happen on the spot, demotions at the start of a month)
+data class TaskChange(
+    val categoryId: Long,
+    val name: String,
+    val icon: String,
+    val promoted: Boolean
+)
+
 class LedgerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = DatabaseProvider.getDatabase(application)
@@ -27,6 +35,23 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.edit().putBoolean("dark_theme", newValue).apply()
     }
     val selectedLedger: StateFlow<SelectedLedger> = _selectedLedger
+
+    // Unique activity logged at least this many times in a month becomes a usual chore
+    private val _promotionThreshold = MutableStateFlow(prefs.getInt("promotion_threshold", 5))
+    val promotionThreshold: StateFlow<Int> = _promotionThreshold
+
+    fun setPromotionThreshold(value: Int) {
+        val clamped = value.coerceIn(1, 30)
+        _promotionThreshold.value = clamped
+        prefs.edit().putInt("promotion_threshold", clamped).apply()
+    }
+
+    private val _taskChanges = MutableStateFlow<List<TaskChange>>(emptyList())
+    val taskChanges: StateFlow<List<TaskChange>> = _taskChanges
+
+    fun dismissTaskChanges() {
+        _taskChanges.value = emptyList()
+    }
 
     val productivityEntries = db.productivityEntryDao().getAllEntries()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
@@ -58,6 +83,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                     note = note
                 )
             )
+            promoteIfThresholdReached(categoryId)
         }
     }
 
@@ -80,6 +106,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     fun updateProductivityEntry(entry: ProductivityEntry, categoryId: Long, hours: Int, minutes: Int, note: String?, date: String) {
         viewModelScope.launch {
             db.productivityEntryDao().update(entry.copy(categoryId = categoryId, hours = hours, minutes = minutes, note = note, date = date))
+            promoteIfThresholdReached(categoryId)
         }
     }
 
@@ -219,6 +246,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     fun updateProductivityEntry(entry: ProductivityEntry, categoryId: Long, hours: Int, minutes: Int, note: String?) {
         viewModelScope.launch {
             db.productivityEntryDao().update(entry.copy(categoryId = categoryId, hours = hours, minutes = minutes, note = note))
+            promoteIfThresholdReached(categoryId)
         }
     }
 
@@ -286,4 +314,73 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // ---- Promotion: happens the moment a unique activity reaches the threshold this month ----
+
+    private suspend fun promoteIfThresholdReached(categoryId: Long) {
+        val category = db.categoryDao().getActiveCategoriesOnce(LedgerType.PRODUCTIVITY)
+            .firstOrNull { it.id == categoryId } ?: return
+
+        // Default chores and anything moved by hand are left alone
+        if (!category.autoManaged || category.section != TaskSection.UNIQUE) return
+
+        val month = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val count = db.productivityEntryDao().countsByCategoryForMonth(month)
+            .firstOrNull { it.categoryId == categoryId }?.taskCount ?: 0
+
+        if (count >= _promotionThreshold.value) {
+            db.categoryDao().update(category.copy(section = TaskSection.USUAL))
+            _taskChanges.value = _taskChanges.value +
+                    TaskChange(category.id, category.name, category.icon, promoted = true)
+        }
+    }
+
+    // ---- Start-of-month check: demotion only ----
+
+    // monthPrefix is the month being judged, e.g. "2026-12"
+    private suspend fun applyMonthStartCheck(monthPrefix: String): List<TaskChange> {
+        val counts = db.productivityEntryDao().countsByCategoryForMonth(monthPrefix)
+            .associate { it.categoryId to it.taskCount }
+
+        // Nothing logged that month at all (a break from the app): don't change anything
+        if (counts.values.sum() == 0) return emptyList()
+
+        val changes = mutableListOf<TaskChange>()
+
+        db.categoryDao().getActiveCategoriesOnce(LedgerType.PRODUCTIVITY).forEach { category ->
+            // Default chores and anything moved by hand are left alone
+            if (!category.autoManaged) return@forEach
+
+            if (category.section == TaskSection.USUAL && (counts[category.id] ?: 0) == 0) {
+                db.categoryDao().update(category.copy(section = TaskSection.UNIQUE))
+                changes += TaskChange(category.id, category.name, category.icon, promoted = false)
+            }
+        }
+        return changes
+    }
+
+    private suspend fun runMonthlyCheckIfNeeded() {
+        val monthFormat = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault())
+        val currentMonth = monthFormat.format(java.util.Date())
+        val lastChecked = prefs.getString("last_checked_month", null)
+
+        if (lastChecked == null) {
+            // First run with this feature: start counting from now, don't judge old data
+            prefs.edit().putString("last_checked_month", currentMonth).apply()
+            return
+        }
+        if (lastChecked >= currentMonth) return
+
+        val calendar = java.util.Calendar.getInstance()
+        calendar.add(java.util.Calendar.MONTH, -1)
+        val changes = applyMonthStartCheck(monthFormat.format(calendar.time))
+
+        prefs.edit().putString("last_checked_month", currentMonth).apply()
+        if (changes.isNotEmpty()) _taskChanges.value = _taskChanges.value + changes
+    }
+
+    // Kept at the very end so every property above is ready before this runs
+    init {
+        viewModelScope.launch { runMonthlyCheckIfNeeded() }
+    }
 }

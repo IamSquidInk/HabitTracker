@@ -19,4 +19,7 @@ interface CategoryDao {
 
     @Query("SELECT * FROM categories WHERE ledgerType = :ledgerType AND isDeleted = 0")
     fun getActiveCategories(ledgerType: LedgerType): Flow<List<Category>>
+
+    @Query("SELECT * FROM categories WHERE ledgerType = :ledgerType AND isDeleted = 0")
+    suspend fun getActiveCategoriesOnce(ledgerType: LedgerType): List<Category>
 }

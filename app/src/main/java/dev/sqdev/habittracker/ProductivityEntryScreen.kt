@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -26,14 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 /**
  * New entry: tap a task, confirm "Record this task?", done.
- * When editingEntry != null this is the edit screen instead: pick the task, remark and date, then save.
+ * When editingEntry != null this is the edit screen instead: pick the task and date, then save.
  */
 @Composable
 fun ProductivityEntryScreen(
@@ -42,19 +38,17 @@ fun ProductivityEntryScreen(
     onCategorySelected: (Category) -> Unit,
     editingEntry: ProductivityEntry? = null,
     onRecord: (Long) -> Unit,
-    onSaveEdit: (Long, String?, String) -> Unit,
+    onSaveEdit: (Long, String) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
     val c = StickerTheme.colors
-    val focusManager = LocalFocusManager.current
 
     val usualChores = categories.filter { it.section == TaskSection.USUAL }
     val uniqueActivities = categories.filter { it.section == TaskSection.UNIQUE }
 
     var pendingTask by remember { mutableStateOf<Category?>(null) }
-    var remark by remember { mutableStateOf(editingEntry?.note ?: "") }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val isEditing = editingEntry != null
@@ -130,15 +124,6 @@ fun ProductivityEntryScreen(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(12.dp)
             ) {
-                StickerTextField(
-                    value = remark,
-                    onValueChange = { remark = it },
-                    label = "Remark",
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-                )
-                Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -149,7 +134,7 @@ fun ProductivityEntryScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     StickerButton(
                         onClick = {
-                            selectedCategory?.let { onSaveEdit(it.id, remark.ifBlank { null }, entryDate) }
+                            selectedCategory?.let { onSaveEdit(it.id, entryDate) }
                         },
                         enabled = selectedCategory != null,
                         fill = c.mint

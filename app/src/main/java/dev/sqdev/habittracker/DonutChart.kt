@@ -121,8 +121,10 @@ fun DonutChart(
                             )
                     )
                     Spacer(modifier = Modifier.width(10.dp))
+                    CategoryIcon(slice.icon, tint = c.ink, size = 20.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${slice.icon} ${slice.label}",
+                        text = slice.label,
                         style = MaterialTheme.typography.bodyLarge,
                         color = c.ink,
                         maxLines = 1,

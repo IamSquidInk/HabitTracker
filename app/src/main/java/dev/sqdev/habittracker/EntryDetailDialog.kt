@@ -1,28 +1,28 @@
 package dev.sqdev.habittracker
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Replaces EntryDetailSheet: the entry details now pop up in the middle of the screen. */
 @Composable
-fun EntryDetailSheet(
+fun EntryDetailDialog(
     icon: String,
     title: String,
     trailing: String,
@@ -35,14 +35,15 @@ fun EntryDetailSheet(
 ) {
     val c = StickerTheme.colors
 
-    ModalBottomSheet(
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = c.card,
-        contentColor = c.ink,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
-
+        StickerCard(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .fillMaxWidth()
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -52,9 +53,12 @@ fun EntryDetailSheet(
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 if (trailing.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(trailing, style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -65,7 +69,7 @@ fun EntryDetailSheet(
                 modifier = Modifier.fillMaxWidth(),
                 fill = c.bg,
                 radius = 16.dp,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)
+                contentPadding = PaddingValues(12.dp)
             ) {
                 details.forEach { (label, value) ->
                     Row(
@@ -75,6 +79,7 @@ fun EntryDetailSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = c.muted)
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(value, style = MaterialTheme.typography.titleSmall)
                     }
                 }
@@ -82,15 +87,31 @@ fun EntryDetailSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StickerButton(onClick = onEdit, modifier = Modifier.weight(1f), fill = c.butter) {
-                    Text("Edit", style = MaterialTheme.typography.labelLarge)
+            val buttonPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                StickerButton(
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f),
+                    fill = c.butter,
+                    contentPadding = buttonPadding
+                ) {
+                    Text("Edit", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
-                StickerButton(onClick = onDuplicate, modifier = Modifier.weight(1f), fill = c.mint) {
-                    Text("Duplicate", style = MaterialTheme.typography.labelLarge)
+                StickerButton(
+                    onClick = onDuplicate,
+                    modifier = Modifier.weight(1f),
+                    fill = c.mint,
+                    contentPadding = buttonPadding
+                ) {
+                    Text("Duplicate", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
-                StickerButton(onClick = onDelete, modifier = Modifier.weight(1f), fill = c.pink) {
-                    Text("Delete", style = MaterialTheme.typography.labelLarge)
+                StickerButton(
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f),
+                    fill = c.pink,
+                    contentPadding = buttonPadding
+                ) {
+                    Text("Delete", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
         }

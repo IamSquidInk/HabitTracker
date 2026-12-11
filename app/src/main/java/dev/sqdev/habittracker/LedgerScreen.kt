@@ -33,6 +33,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     val showCategoryManagement by viewModel.showCategoryManagement.collectAsState()
     val pendingDeleteCategory by viewModel.pendingDeleteCategory.collectAsState()
     val pendingDeleteCount by viewModel.pendingDeleteCount.collectAsState()
+    val taskChanges by viewModel.taskChanges.collectAsState()
 
     var selectedProductivityEntry by remember { mutableStateOf<ProductivityEntry?>(null) }
     var selectedFoodEntry by remember { mutableStateOf<FoodEntry?>(null) }
@@ -89,6 +90,37 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
         }
     }
 
+    if (taskChanges.isNotEmpty()) {
+        StickerDialog(
+            onDismissRequest = { viewModel.dismissTaskChanges() },
+            title = when {
+                taskChanges.all { it.promoted } -> "Level up!"
+                taskChanges.none { it.promoted } -> "New month, fresh start"
+                else -> "Routine update"
+            },
+            buttons = {
+                StickerButton(onClick = { viewModel.dismissTaskChanges() }, fill = c.mint) {
+                    Text("Nice!", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                taskChanges.forEach { change ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StickerSwatch(emoji = change.icon, color = categoryColor(change.categoryId))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (change.promoted) "${change.name} is now a usual chore!"
+                            else "${change.name} moved back to unique activities",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     if (showReportsScreen) {
         val productivitySlices by viewModel.productivityReportData.collectAsState()
         val foodSlices by viewModel.foodReportData.collectAsState()
@@ -104,15 +136,16 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
 
     selectedProductivityEntry?.let { entry ->
         val category = categories[entry.categoryId]
-        EntryDetailSheet(
+        EntryDetailDialog(
             icon = category?.icon ?: "❓",
             accent = categoryColor(entry.categoryId),
             title = category?.name ?: "Unknown",
             trailing = legacyDuration(entry),
-            details = listOf(
+            details = listOfNotNull(
                 "Date" to entry.date,
                 "Time" to entry.time,
-                "Remark" to (entry.note ?: "-")
+                // new task entries have no remark; older ones may still have one
+                entry.note?.takeIf { it.isNotBlank() }?.let { "Remark" to it }
             ),
             onEdit = {
                 editingProductivityEntry = entry
@@ -133,7 +166,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
 
     selectedFoodEntry?.let { entry ->
         val category = categories[entry.categoryId]
-        EntryDetailSheet(
+        EntryDetailDialog(
             icon = category?.icon ?: "❓",
             accent = categoryColor(entry.categoryId),
             title = entry.name,
@@ -184,9 +217,9 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         editingProductivityEntry = null
                         viewModel.closeEntryScreen()
                     },
-                    onSaveEdit = { categoryId, note, date ->
+                    onSaveEdit = { categoryId, date ->
                         editingProductivityEntry?.let { entry ->
-                            viewModel.updateProductivityEntry(entry, categoryId, entry.hours, entry.minutes, note, date)
+                            viewModel.updateProductivityEntry(entry, categoryId, entry.hours, entry.minutes, entry.note, date)
                         }
                         editingProductivityEntry = null
                         viewModel.closeEntryScreen()
@@ -239,11 +272,14 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
             )
         } else {
             val isDarkTheme by viewModel.isDarkTheme.collectAsState()
+            val promotionThreshold by viewModel.promotionThreshold.collectAsState()
             ScreenWithNav(active = StickerTab.SETTINGS, onTab = onTab) {
                 SettingsScreen(
                     isDarkTheme = isDarkTheme,
                     onToggleTheme = { viewModel.toggleTheme() },
                     onManageCategories = { viewModel.openCategoryManagement() },
+                    promotionThreshold = promotionThreshold,
+                    onPromotionThresholdChange = { viewModel.setPromotionThreshold(it) },
                     onBack = { viewModel.closeSettingsScreen() }
                 )
             }
@@ -385,7 +421,7 @@ fun SummaryCard(ledger: SelectedLedger, viewModel: LedgerViewModel) {
             SelectedLedger.FOOD -> {
                 val count = viewModel.currentMonthFoodCount.collectAsState().value
                 Text("$monthLabel - MEALS", style = MaterialTheme.typography.labelMedium)
-                Text("TOTAL MEALS LOGGED | $count", style = MaterialTheme.typography.headlineMedium)
+                Text("TOTAL MEAL LOGGED | $count", style = MaterialTheme.typography.headlineMedium)
             }
         }
     }
