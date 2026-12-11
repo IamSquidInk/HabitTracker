@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Settings
@@ -441,7 +442,7 @@ fun StickerDialog(
     }
 }
 
-enum class StickerTab { LEDGER, REPORTS, SETTINGS }
+enum class StickerTab { LEDGER, REPORTS, REWARDS, SETTINGS }
 
 @Composable
 fun StickerNavBar(
@@ -458,6 +459,7 @@ fun StickerNavBar(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             NavItem("Ledger", Icons.Default.Menu, active == StickerTab.LEDGER) { onSelect(StickerTab.LEDGER) }
             NavItem("Reports", Icons.Default.PieChart, active == StickerTab.REPORTS) { onSelect(StickerTab.REPORTS) }
+            NavItem("Rewards", Icons.Default.EmojiEvents, active == StickerTab.REWARDS) { onSelect(StickerTab.REWARDS) }
             NavItem("Settings", Icons.Default.Settings, active == StickerTab.SETTINGS) { onSelect(StickerTab.SETTINGS) }
         }
     }

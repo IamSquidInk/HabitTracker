@@ -125,6 +125,15 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
+    // Dates (yyyy-MM-dd) with at least one logged task, and the streak built from them
+    val loggedDates: StateFlow<Set<String>> = productivityEntries
+        .map { entries -> entries.map { it.date }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
+
+    val streakDays: StateFlow<Int> = loggedDates
+        .map { dates -> computeStreak(dates) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
     // One tap on a task (after the "Record this task?" confirmation)
     fun logTask(categoryId: Long) {
         addProductivityEntry(categoryId, 0, 0, null, todayDateString())

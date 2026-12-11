@@ -40,6 +40,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     var editingProductivityEntry by remember { mutableStateOf<ProductivityEntry?>(null) }
     var editingFoodEntry by remember { mutableStateOf<FoodEntry?>(null) }
     var showReportsScreen by remember { mutableStateOf(false) }
+    var showRewardsScreen by remember { mutableStateOf(false) }
 
     val c = StickerTheme.colors
 
@@ -48,14 +49,22 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
         when (tab) {
             StickerTab.LEDGER -> {
                 showReportsScreen = false
+                showRewardsScreen = false
                 viewModel.closeSettingsScreen()
             }
             StickerTab.REPORTS -> {
                 viewModel.closeSettingsScreen()
+                showRewardsScreen = false
                 showReportsScreen = true
+            }
+            StickerTab.REWARDS -> {
+                viewModel.closeSettingsScreen()
+                showReportsScreen = false
+                showRewardsScreen = true
             }
             StickerTab.SETTINGS -> {
                 showReportsScreen = false
+                showRewardsScreen = false
                 viewModel.openSettingsScreen()
             }
         }
@@ -256,6 +265,19 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     }
                 )
             }
+        }
+        return
+    }
+
+    if (showRewardsScreen) {
+        val streakDays by viewModel.streakDays.collectAsState()
+        val loggedDates by viewModel.loggedDates.collectAsState()
+        ScreenWithNav(active = StickerTab.REWARDS, onTab = onTab) {
+            RewardsScreen(
+                streakDays = streakDays,
+                loggedDates = loggedDates,
+                onBack = { showRewardsScreen = false }
+            )
         }
         return
     }
