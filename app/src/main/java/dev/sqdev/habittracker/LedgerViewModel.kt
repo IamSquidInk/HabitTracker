@@ -46,6 +46,17 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.edit().putInt("promotion_threshold", clamped).apply()
     }
 
+    // Notification settings (also read by the background reminder workers)
+    private val notificationSettings = NotificationSettings(application)
+    private val _notificationConfig = MutableStateFlow(notificationSettings.load())
+    val notificationConfig: StateFlow<NotificationConfig> = _notificationConfig
+
+    fun updateNotificationConfig(config: NotificationConfig) {
+        _notificationConfig.value = config
+        notificationSettings.save(config)
+        NotificationScheduler.refresh(getApplication<Application>(), reset = true)
+    }
+
     private val _taskChanges = MutableStateFlow<List<TaskChange>>(emptyList())
     val taskChanges: StateFlow<List<TaskChange>> = _taskChanges
 
@@ -391,5 +402,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     // Kept at the very end so every property above is ready before this runs
     init {
         viewModelScope.launch { runMonthlyCheckIfNeeded() }
+        // Make sure the next reminders are scheduled (e.g. after an app update)
+        NotificationScheduler.refresh(getApplication<Application>(), reset = false)
     }
 }

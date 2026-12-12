@@ -295,6 +295,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
         } else {
             val isDarkTheme by viewModel.isDarkTheme.collectAsState()
             val promotionThreshold by viewModel.promotionThreshold.collectAsState()
+            val notificationConfig by viewModel.notificationConfig.collectAsState()
             ScreenWithNav(active = StickerTab.SETTINGS, onTab = onTab) {
                 SettingsScreen(
                     isDarkTheme = isDarkTheme,
@@ -302,6 +303,8 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     onManageCategories = { viewModel.openCategoryManagement() },
                     promotionThreshold = promotionThreshold,
                     onPromotionThresholdChange = { viewModel.setPromotionThreshold(it) },
+                    notificationConfig = notificationConfig,
+                    onNotificationConfigChange = { viewModel.updateNotificationConfig(it) },
                     onBack = { viewModel.closeSettingsScreen() }
                 )
             }

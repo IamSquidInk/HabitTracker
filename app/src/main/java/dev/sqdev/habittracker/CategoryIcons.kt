@@ -79,7 +79,8 @@ val CATEGORY_ICONS: Map<String, ImageVector> = mapOf(
     // Chores
     "CleaningServices" to Icons.Default.CleaningServices,
     "LocalLaundryService" to Icons.Default.LocalLaundryService,
-    "Delete" to Icons.Default.Delete
+    "Delete" to Icons.Default.Delete,
+    "Notifications" to Icons.Default.Notifications
 )
 
 val MATERIAL_ICON_SECTIONS: List<Pair<String, List<String>>> = listOf(
