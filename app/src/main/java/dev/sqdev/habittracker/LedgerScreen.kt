@@ -41,6 +41,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     var editingFoodEntry by remember { mutableStateOf<FoodEntry?>(null) }
     var showReportsScreen by remember { mutableStateOf(false) }
     var showRewardsScreen by remember { mutableStateOf(false) }
+    var showNotificationSettings by remember { mutableStateOf(false) }
 
     val c = StickerTheme.colors
 
@@ -48,21 +49,25 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     val onTab: (StickerTab) -> Unit = { tab ->
         when (tab) {
             StickerTab.LEDGER -> {
+                showNotificationSettings = false
                 showReportsScreen = false
                 showRewardsScreen = false
                 viewModel.closeSettingsScreen()
             }
             StickerTab.REPORTS -> {
+                showNotificationSettings = false
                 viewModel.closeSettingsScreen()
                 showRewardsScreen = false
                 showReportsScreen = true
             }
             StickerTab.REWARDS -> {
+                showNotificationSettings = false
                 viewModel.closeSettingsScreen()
                 showReportsScreen = false
                 showRewardsScreen = true
             }
             StickerTab.SETTINGS -> {
+                showNotificationSettings = false
                 showReportsScreen = false
                 showRewardsScreen = false
                 viewModel.openSettingsScreen()
@@ -292,6 +297,19 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                 onMoveCategory = { category, section -> viewModel.setCategorySection(category, section) },
                 onBack = { viewModel.closeCategoryManagement() }
             )
+        } else if (showNotificationSettings) {
+            val notificationConfig by viewModel.notificationConfig.collectAsState()
+            ScreenWithNav(active = StickerTab.SETTINGS, onTab = onTab) {
+                NotificationSettingsScreen(
+                    config = notificationConfig,
+                    onConfigChange = { viewModel.updateNotificationConfig(it) },
+                    onTurnOff = {
+                        viewModel.updateNotificationConfig(notificationConfig.copy(enabled = false))
+                        showNotificationSettings = false
+                    },
+                    onBack = { showNotificationSettings = false }
+                )
+            }
         } else {
             val isDarkTheme by viewModel.isDarkTheme.collectAsState()
             val promotionThreshold by viewModel.promotionThreshold.collectAsState()
@@ -305,6 +323,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     onPromotionThresholdChange = { viewModel.setPromotionThreshold(it) },
                     notificationConfig = notificationConfig,
                     onNotificationConfigChange = { viewModel.updateNotificationConfig(it) },
+                    onOpenNotificationSettings = { showNotificationSettings = true },
                     onBack = { viewModel.closeSettingsScreen() }
                 )
             }

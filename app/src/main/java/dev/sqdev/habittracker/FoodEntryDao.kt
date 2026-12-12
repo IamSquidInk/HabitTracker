@@ -19,4 +19,8 @@ interface FoodEntryDao {
 
     @Query("SELECT COUNT(*) FROM food_entries WHERE categoryId = :categoryId")
     suspend fun countByCategory(categoryId: Long): Int
+
+    // Times (HH:mm) of the meals logged on one day; used by the meal reminders
+    @Query("SELECT time FROM food_entries WHERE date = :date")
+    suspend fun getTimesForDate(date: String): List<String>
 }

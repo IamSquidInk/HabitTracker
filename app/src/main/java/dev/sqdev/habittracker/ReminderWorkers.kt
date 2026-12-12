@@ -2,11 +2,13 @@ package dev.sqdev.habittracker
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -20,6 +22,7 @@ object NotificationScheduler {
 
     const val TAG_EVENING = "evening_reminder"
     const val TAG_CHORES = "chore_reminder"
+    fun mealTag(slot: Int) = "meal_reminder_$slot"
 
     /**
      * reset = true  -> settings changed: cancel everything and schedule fresh.
@@ -31,22 +34,31 @@ object NotificationScheduler {
 
         update(
             workManager, TAG_EVENING, EveningReminderWorker::class.java,
-            config.enabled && config.eveningEnabled, config.eveningHour, config.eveningMinute, reset
+            config.enabled && config.evening.enabled, config.evening, reset
         )
         update(
             workManager, TAG_CHORES, ChoreReminderWorker::class.java,
-            config.enabled && config.choreEnabled, config.choreHour, config.choreMinute, reset
+            config.enabled && config.chores.enabled, config.chores, reset
         )
+        config.meals.forEachIndexed { index, slot ->
+            update(
+                workManager, mealTag(index), MealReminderWorker::class.java,
+                config.enabled && slot.enabled, slot, reset, index
+            )
+        }
     }
 
     fun scheduleNextDay(
         context: Context,
         tag: String,
         worker: Class<out ListenableWorker>,
-        hour: Int,
-        minute: Int
+        slot: ReminderSlot,
+        slotIndex: Int = -1
     ) {
-        enqueue(WorkManager.getInstance(context.applicationContext), tag, worker, hour, minute, skipToday = true)
+        enqueue(
+            WorkManager.getInstance(context.applicationContext),
+            tag, worker, slot, skipToday = true, slotIndex = slotIndex
+        )
     }
 
     private fun update(
@@ -54,25 +66,25 @@ object NotificationScheduler {
         tag: String,
         worker: Class<out ListenableWorker>,
         active: Boolean,
-        hour: Int,
-        minute: Int,
-        reset: Boolean
+        slot: ReminderSlot,
+        reset: Boolean,
+        slotIndex: Int = -1
     ) {
         if (reset || !active) workManager.cancelAllWorkByTag(tag)
-        if (active) enqueue(workManager, tag, worker, hour, minute, skipToday = false)
+        if (active) enqueue(workManager, tag, worker, slot, skipToday = false, slotIndex = slotIndex)
     }
 
     private fun enqueue(
         workManager: WorkManager,
         tag: String,
         worker: Class<out ListenableWorker>,
-        hour: Int,
-        minute: Int,
-        skipToday: Boolean
+        slot: ReminderSlot,
+        skipToday: Boolean,
+        slotIndex: Int
     ) {
         val fireAt = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
+            set(Calendar.HOUR_OF_DAY, slot.hour)
+            set(Calendar.MINUTE, slot.minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
             if (skipToday || timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
@@ -81,6 +93,7 @@ object NotificationScheduler {
         val request = OneTimeWorkRequest.Builder(worker)
             .setInitialDelay(fireAt.timeInMillis - System.currentTimeMillis(), TimeUnit.MILLISECONDS)
             .addTag(tag)
+            .setInputData(if (slotIndex >= 0) workDataOf("slot" to slotIndex) else Data.EMPTY)
             .build()
 
         // One job per day: the date is in the name, so KEEP never duplicates a reminder
@@ -95,12 +108,12 @@ class EveningReminderWorker(context: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         val config = NotificationSettings(applicationContext).load()
-        if (!config.enabled || !config.eveningEnabled) return Result.success()
+        if (!config.enabled || !config.evening.enabled) return Result.success()
 
         // Schedule tomorrow first, so one failure never breaks the chain
         NotificationScheduler.scheduleNextDay(
             applicationContext, NotificationScheduler.TAG_EVENING,
-            EveningReminderWorker::class.java, config.eveningHour, config.eveningMinute
+            EveningReminderWorker::class.java, config.evening
         )
 
         val db = DatabaseProvider.getDatabase(applicationContext)
@@ -125,11 +138,11 @@ class ChoreReminderWorker(context: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         val config = NotificationSettings(applicationContext).load()
-        if (!config.enabled || !config.choreEnabled) return Result.success()
+        if (!config.enabled || !config.chores.enabled) return Result.success()
 
         NotificationScheduler.scheduleNextDay(
             applicationContext, NotificationScheduler.TAG_CHORES,
-            ChoreReminderWorker::class.java, config.choreHour, config.choreMinute
+            ChoreReminderWorker::class.java, config.chores
         )
 
         val db = DatabaseProvider.getDatabase(applicationContext)
@@ -165,5 +178,50 @@ class ChoreReminderWorker(context: Context, params: WorkerParameters) :
             null
         } ?: return null
         return ((System.currentTimeMillis() - date.time) / 86_400_000L).toInt()
+    }
+}
+
+/** "Have you eaten?" - only if no meal was logged in the last few hours. */
+class MealReminderWorker(context: Context, params: WorkerParameters) :
+    CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val slotIndex = inputData.getInt("slot", 0)
+        val config = NotificationSettings(applicationContext).load()
+        val slot = config.meals.getOrNull(slotIndex) ?: return Result.success()
+        if (!config.enabled || !slot.enabled) return Result.success()
+
+        NotificationScheduler.scheduleNextDay(
+            applicationContext, NotificationScheduler.mealTag(slotIndex),
+            MealReminderWorker::class.java, slot, slotIndex
+        )
+
+        val db = DatabaseProvider.getDatabase(applicationContext)
+        val loggedTimes = db.foodEntryDao().getTimesForDate(todayDateString())
+
+        val now = Calendar.getInstance()
+        val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        val ateRecently = loggedTimes.any { time ->
+            val minutes = minutesOfDay(time)
+            minutes != null && nowMinutes - minutes in 0..(MEAL_WINDOW_HOURS * 60)
+        }
+
+        if (!ateRecently) {
+            Notifier.show(
+                applicationContext,
+                Notifier.ID_MEAL_BASE + slotIndex,
+                "Have you eaten?",
+                "You haven't logged a meal in the last $MEAL_WINDOW_HOURS hours."
+            )
+        }
+        return Result.success()
+    }
+
+    // Entries store their time as "HH:mm"
+    private fun minutesOfDay(time: String): Int? {
+        val parts = time.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val minute = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        return hour * 60 + minute
     }
 }

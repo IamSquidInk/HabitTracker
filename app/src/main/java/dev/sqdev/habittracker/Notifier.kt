@@ -13,6 +13,7 @@ object Notifier {
 
     const val ID_EVENING = 1001
     const val ID_CHORES = 1002
+    const val ID_MEAL_BASE = 1010   // + the meal slot (0, 1, 2)
     // A channel's importance can't be changed after it's created, so the pop-up version has a new id
     private const val CHANNEL_ID = "reminders_popup"
     private const val OLD_CHANNEL_ID = "reminders"
