@@ -1,6 +1,8 @@
 package dev.sqdev.habittracker
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.sqdev.habittracker.ui.theme.StickerSky
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 /**
@@ -360,7 +364,7 @@ fun CategoryGrid(
                     StickerButton(
                         onClick = { onAddNew?.invoke() },
                         modifier = Modifier.weight(1f),
-                        fill = c.lilac,
+                        fill = StickerSky,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -468,17 +472,51 @@ fun StickerNavBar(
     onSelect: (StickerTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = StickerTheme.colors
+    val tabs = StickerTab.values()
+    val spacing = 6.dp
+
     StickerCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
         contentPadding = PaddingValues(6.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            NavItem("Ledger", Icons.Default.Menu, active == StickerTab.LEDGER) { onSelect(StickerTab.LEDGER) }
-            NavItem("Reports", Icons.Default.PieChart, active == StickerTab.REPORTS) { onSelect(StickerTab.REPORTS) }
-            NavItem("Rewards", Icons.Default.EmojiEvents, active == StickerTab.REWARDS) { onSelect(StickerTab.REWARDS) }
-            NavItem("Settings", Icons.Default.Settings, active == StickerTab.SETTINGS) { onSelect(StickerTab.SETTINGS) }
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val itemWidth = (maxWidth - spacing * (tabs.size - 1)) / tabs.size
+            val indicatorX by animateDpAsState(
+                targetValue = (itemWidth + spacing) * active.ordinal,
+                animationSpec = tween(250),
+                label = "navIndicator"
+            )
+
+            // One highlight that slides to the selected tab
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorX)
+                    .width(itemWidth)
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(c.butter)
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                tabs.forEach { tab ->
+                    val label = when (tab) {
+                        StickerTab.LEDGER -> "Ledger"
+                        StickerTab.REPORTS -> "Reports"
+                        StickerTab.REWARDS -> "Rewards"
+                        StickerTab.SETTINGS -> "Settings"
+                    }
+                    val icon = when (tab) {
+                        StickerTab.LEDGER -> Icons.Default.Menu
+                        StickerTab.REPORTS -> Icons.Default.PieChart
+                        StickerTab.REWARDS -> Icons.Default.EmojiEvents
+                        StickerTab.SETTINGS -> Icons.Default.Settings
+                    }
+                    NavItem(label, icon, tab == active) { onSelect(tab) }
+                }
+            }
         }
     }
 }
@@ -491,15 +529,17 @@ private fun RowScope.NavItem(
     onClick: () -> Unit
 ) {
     val c = StickerTheme.colors
-    val tint = if (selected) c.onPastel else c.ink
+    val tint by animateColorAsState(
+        targetValue = if (selected) c.onPastel else c.ink,
+        animationSpec = tween(250),
+        label = "navTint"
+    )
     Column(
         modifier = Modifier
             .weight(1f)
+            .height(56.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) c.butter else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .defaultMinSize(minHeight = 56.dp)
-            .padding(vertical = 6.dp),
+            .clickable(role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.sqdev.habittracker.ui.theme.StickerTheme
@@ -25,8 +27,17 @@ import dev.sqdev.habittracker.ui.theme.StickerTheme
 @Composable
 fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     val selectedLedger by viewModel.selectedLedger.collectAsState()
-    val productivityEntries by viewModel.productivityEntries.collectAsState()
-    val foodEntries by viewModel.foodEntries.collectAsState()
+    val allProductivityEntries by viewModel.productivityEntries.collectAsState()
+    val allFoodEntries by viewModel.foodEntries.collectAsState()
+    // Only the recent months are shown. Older entries stay in the database, just hidden.
+    val productivityEntries = remember(allProductivityEntries) {
+        val since = visibleSinceDate()
+        allProductivityEntries.filter { it.date >= since }
+    }
+    val foodEntries = remember(allFoodEntries) {
+        val since = visibleSinceDate()
+        allFoodEntries.filter { it.date >= since }
+    }
     val categories by viewModel.categories.collectAsState()
     val showEntryScreen by viewModel.showEntryScreen.collectAsState()
     val showSettingsScreen by viewModel.showSettingsScreen.collectAsState()
@@ -55,6 +66,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                 viewModel.closeSettingsScreen()
             }
             StickerTab.REPORTS -> {
+                viewModel.setReportMonth(currentMonthKey())
                 showNotificationSettings = false
                 viewModel.closeSettingsScreen()
                 showRewardsScreen = false
@@ -135,79 +147,6 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
         }
     }
 
-    if (showReportsScreen) {
-        val productivitySlices by viewModel.productivityReportData.collectAsState()
-        val foodSlices by viewModel.foodReportData.collectAsState()
-        ScreenWithNav(active = StickerTab.REPORTS, onTab = onTab) {
-            ReportsScreen(
-                productivitySlices = productivitySlices,
-                foodSlices = foodSlices,
-                onBack = { showReportsScreen = false }
-            )
-        }
-        return
-    }
-
-    selectedProductivityEntry?.let { entry ->
-        val category = categories[entry.categoryId]
-        EntryDetailDialog(
-            icon = category?.icon ?: "❓",
-            accent = categoryColor(entry.categoryId),
-            title = category?.name ?: "Unknown",
-            trailing = legacyDuration(entry),
-            details = listOfNotNull(
-                "Date" to entry.date,
-                "Time" to entry.time,
-                // new task entries have no remark; older ones may still have one
-                entry.note?.takeIf { it.isNotBlank() }?.let { "Remark" to it }
-            ),
-            onEdit = {
-                editingProductivityEntry = entry
-                selectedProductivityEntry = null
-                viewModel.openEntryScreen()
-            },
-            onDuplicate = {
-                viewModel.duplicateProductivityEntry(entry)
-                selectedProductivityEntry = null
-            },
-            onDelete = {
-                viewModel.deleteProductivityEntry(entry)
-                selectedProductivityEntry = null
-            },
-            onDismiss = { selectedProductivityEntry = null }
-        )
-    }
-
-    selectedFoodEntry?.let { entry ->
-        val category = categories[entry.categoryId]
-        EntryDetailDialog(
-            icon = category?.icon ?: "❓",
-            accent = categoryColor(entry.categoryId),
-            title = entry.name,
-            trailing = "",
-            details = listOf(
-                "Date" to entry.date,
-                "Time" to entry.time,
-                "Meal Type" to (category?.name ?: "Unknown"),
-                "Remark" to (entry.note ?: "-")
-            ),
-            onEdit = {
-                editingFoodEntry = entry
-                selectedFoodEntry = null
-                viewModel.openEntryScreen()
-            },
-            onDuplicate = {
-                viewModel.duplicateFoodEntry(entry)
-                selectedFoodEntry = null
-            },
-            onDelete = {
-                viewModel.deleteFoodEntry(entry)
-                selectedFoodEntry = null
-            },
-            onDismiss = { selectedFoodEntry = null }
-        )
-    }
-
     if (showEntryScreen) {
         var selectedCategory by remember(editingProductivityEntry, editingFoodEntry) {
             mutableStateOf(
@@ -280,170 +219,233 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
         return
     }
 
-    if (showRewardsScreen) {
-        val streakDays by viewModel.streakDays.collectAsState()
-        val loggedDates by viewModel.loggedDates.collectAsState()
-        ScreenWithNav(active = StickerTab.REWARDS, onTab = onTab) {
-            RewardsScreen(
-                streakDays = streakDays,
-                loggedDates = loggedDates,
-                onBack = { showRewardsScreen = false }
-            )
-        }
+    // Managing categories is a full page without the bottom bar
+    if (showSettingsScreen && showCategoryManagement) {
+        CategorySettingsScreen(
+            categories = categories.values.toList(),
+            onDeleteCategory = { category -> viewModel.requestDeleteCategory(category) },
+            onEditCategory = { category, newName, newIcon -> viewModel.updateCategory(category, newName, newIcon) },
+            onAddCategory = { name, icon, ledgerType, section -> viewModel.addCategory(name, icon, ledgerType, section) },
+            onMoveCategory = { category, section -> viewModel.setCategorySection(category, section) },
+            onBack = { viewModel.closeCategoryManagement() }
+        )
         return
     }
 
-    if (showSettingsScreen) {
-        if (showCategoryManagement) {
-            CategorySettingsScreen(
-                categories = categories.values.toList(),
-                onDeleteCategory = { category -> viewModel.requestDeleteCategory(category) },
-                onEditCategory = { category, newName, newIcon -> viewModel.updateCategory(category, newName, newIcon) },
-                onAddCategory = { name, icon, ledgerType, section -> viewModel.addCategory(name, icon, ledgerType, section) },
-                onMoveCategory = { category, section -> viewModel.setCategorySection(category, section) },
-                onBack = { viewModel.closeCategoryManagement() }
-            )
-        } else if (showNotificationSettings) {
-            val notificationConfig by viewModel.notificationConfig.collectAsState()
-            ScreenWithNav(active = StickerTab.SETTINGS, onTab = onTab) {
-                NotificationSettingsScreen(
-                    config = notificationConfig,
-                    onConfigChange = { viewModel.updateNotificationConfig(it) },
-                    onTurnOff = {
-                        viewModel.updateNotificationConfig(notificationConfig.copy(enabled = false))
-                        showNotificationSettings = false
-                    },
-                    onBack = { showNotificationSettings = false }
-                )
-            }
-        } else {
-            val isDarkTheme by viewModel.isDarkTheme.collectAsState()
-            val promotionThreshold by viewModel.promotionThreshold.collectAsState()
-            val notificationConfig by viewModel.notificationConfig.collectAsState()
-            ScreenWithNav(active = StickerTab.SETTINGS, onTab = onTab) {
-                SettingsScreen(
-                    isDarkTheme = isDarkTheme,
-                    onToggleTheme = { viewModel.toggleTheme() },
-                    onManageCategories = { viewModel.openCategoryManagement() },
-                    promotionThreshold = promotionThreshold,
-                    onPromotionThresholdChange = { viewModel.setPromotionThreshold(it) },
-                    notificationConfig = notificationConfig,
-                    onNotificationConfigChange = { viewModel.updateNotificationConfig(it) },
-                    onOpenNotificationSettings = { showNotificationSettings = true },
-                    onBack = { viewModel.closeSettingsScreen() }
-                )
-            }
-        }
-        return
+    // The four main tabs share one bottom bar; only the content above it slides
+    val currentTab = when {
+        showReportsScreen -> StickerTab.REPORTS
+        showRewardsScreen -> StickerTab.REWARDS
+        showSettingsScreen -> StickerTab.SETTINGS
+        else -> StickerTab.LEDGER
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StickerSwitcher(
-                options = listOf("Productivity", "Food"),
-                selectedIndex = if (selectedLedger == SelectedLedger.PRODUCTIVITY) 0 else 1,
-                onSelect = { index ->
-                    viewModel.selectLedger(
-                        if (index == 0) SelectedLedger.PRODUCTIVITY else SelectedLedger.FOOD
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                // Swipe left or right anywhere on the screen to change tabs
+                .pointerInput(currentTab) {
+                    val swipeDistance = 80.dp.toPx()
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onDragCancel = { totalDrag = 0f },
+                        onDragEnd = {
+                            val tabs = StickerTab.values()
+                            val index = currentTab.ordinal
+                            if (totalDrag < -swipeDistance && index < tabs.size - 1) {
+                                onTab(tabs[index + 1])
+                            } else if (totalDrag > swipeDistance && index > 0) {
+                                onTab(tabs[index - 1])
+                            }
+                        },
+                        onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount }
                     )
                 }
-            )
-
-            SummaryCard(ledger = selectedLedger, viewModel = viewModel)
-        }
-
-        Box(modifier = Modifier.weight(1f)) {
-
+        ) {
             AnimatedContent(
-                targetState = selectedLedger,
+                targetState = currentTab,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(220)) + slideInHorizontally(animationSpec = tween(220)) { width -> width / 4 })
-                        .togetherWith(fadeOut(animationSpec = tween(220)) + slideOutHorizontally(animationSpec = tween(220)) { width -> -width / 4 })
+                    // Moving to a tab on the right slides left, and the other way around
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (fadeIn(animationSpec = tween(250)) +
+                            slideInHorizontally(animationSpec = tween(250)) { width -> if (forward) width / 3 else -width / 3 })
+                        .togetherWith(
+                            fadeOut(animationSpec = tween(250)) +
+                                    slideOutHorizontally(animationSpec = tween(250)) { width -> if (forward) -width / 3 else width / 3 }
+                        )
                 },
-                label = "ledgerSwitch"
-            ) { ledger ->
-                when (ledger) {
-                    SelectedLedger.PRODUCTIVITY -> {
-                        val groupedByDate = productivityEntries.groupBy { it.date }
-                        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                            groupedByDate.forEach { (date, dateEntries) ->
-                                item { DateHeader(date) }
-                                val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
-                                groupedByHour.forEach { (hour, hourEntries) ->
-                                    item { HourHeader(hour) }
-                                    item {
-                                        EntryGroup(
-                                            entries = hourEntries.map { entry ->
-                                                {
-                                                    val category = categories[entry.categoryId]
-                                                    EntryContent(
-                                                        categoryId = entry.categoryId,
-                                                        icon = category?.icon ?: "❓",
-                                                        categoryName = category?.name ?: "Unknown",
-                                                        note = entry.note,
-                                                        trailing = legacyDuration(entry),
-                                                        onClick = { selectedProductivityEntry = entry }
-                                                    )
-                                                }
-                                            }
+                label = "tabSwitch"
+            ) { tab ->
+                when (tab) {
+                    StickerTab.LEDGER -> {
+                        Column(modifier = Modifier.fillMaxSize()) {
+
+                            Column(
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                StickerSwitcher(
+                                    options = listOf("Productivity", "Food"),
+                                    selectedIndex = if (selectedLedger == SelectedLedger.PRODUCTIVITY) 0 else 1,
+                                    onSelect = { index ->
+                                        viewModel.selectLedger(
+                                            if (index == 0) SelectedLedger.PRODUCTIVITY else SelectedLedger.FOOD
                                         )
                                     }
+                                )
+
+                                SummaryCard(ledger = selectedLedger, viewModel = viewModel)
+                            }
+
+                            Box(modifier = Modifier.weight(1f)) {
+
+                                AnimatedContent(
+                                    targetState = selectedLedger,
+                                    modifier = Modifier.fillMaxSize(),
+                                    transitionSpec = {
+                                        (fadeIn(animationSpec = tween(220)) + slideInHorizontally(animationSpec = tween(220)) { width -> width / 4 })
+                                            .togetherWith(fadeOut(animationSpec = tween(220)) + slideOutHorizontally(animationSpec = tween(220)) { width -> -width / 4 })
+                                    },
+                                    label = "ledgerSwitch"
+                                ) { ledger ->
+                                    when (ledger) {
+                                        SelectedLedger.PRODUCTIVITY -> {
+                                            val groupedByDate = productivityEntries.groupBy { it.date }
+                                            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                                                groupedByDate.forEach { (date, dateEntries) ->
+                                                    item { DateHeader(date) }
+                                                    val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
+                                                    groupedByHour.forEach { (hour, hourEntries) ->
+                                                        item { HourHeader(hour) }
+                                                        item {
+                                                            EntryGroup(
+                                                                entries = hourEntries.map { entry ->
+                                                                    {
+                                                                        val category = categories[entry.categoryId]
+                                                                        EntryContent(
+                                                                            categoryId = entry.categoryId,
+                                                                            icon = category?.icon ?: "❓",
+                                                                            categoryName = category?.name ?: "Unknown",
+                                                                            note = entry.note,
+                                                                            trailing = legacyDuration(entry),
+                                                                            onClick = { selectedProductivityEntry = entry }
+                                                                        )
+                                                                    }
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        SelectedLedger.FOOD -> {
+                                            val groupedByDate = foodEntries.groupBy { it.date }
+                                            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                                                groupedByDate.forEach { (date, dateEntries) ->
+                                                    item { DateHeader(date) }
+                                                    val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
+                                                    groupedByHour.forEach { (hour, hourEntries) ->
+                                                        item { HourHeader(hour) }
+                                                        item {
+                                                            EntryGroup(
+                                                                entries = hourEntries.map { entry ->
+                                                                    {
+                                                                        val category = categories[entry.categoryId]
+                                                                        EntryContent(
+                                                                            categoryId = entry.categoryId,
+                                                                            icon = category?.icon ?: "❓",
+                                                                            categoryName = "${category?.name ?: "Unknown"} - ${entry.name}",
+                                                                            note = entry.note,
+                                                                            trailing = "",
+                                                                            onClick = { selectedFoodEntry = entry }
+                                                                        )
+                                                                    }
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                StickerButton(
+                                    onClick = { viewModel.openEntryScreen() },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = 8.dp)
+                                        .size(64.dp),
+                                    fill = c.mint,
+                                    radius = 18.dp,
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add entry", modifier = Modifier.size(32.dp))
                                 }
                             }
+
                         }
                     }
-                    SelectedLedger.FOOD -> {
-                        val groupedByDate = foodEntries.groupBy { it.date }
-                        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                            groupedByDate.forEach { (date, dateEntries) ->
-                                item { DateHeader(date) }
-                                val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
-                                groupedByHour.forEach { (hour, hourEntries) ->
-                                    item { HourHeader(hour) }
-                                    item {
-                                        EntryGroup(
-                                            entries = hourEntries.map { entry ->
-                                                {
-                                                    val category = categories[entry.categoryId]
-                                                    EntryContent(
-                                                        categoryId = entry.categoryId,
-                                                        icon = category?.icon ?: "❓",
-                                                        categoryName = "${category?.name ?: "Unknown"} - ${entry.name}",
-                                                        note = entry.note,
-                                                        trailing = "",
-                                                        onClick = { selectedFoodEntry = entry }
-                                                    )
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-                            }
+
+                    StickerTab.REPORTS -> {
+                        val productivitySlices by viewModel.productivityReportData.collectAsState()
+                        val foodSlices by viewModel.foodReportData.collectAsState()
+                        val reportMonth by viewModel.reportMonth.collectAsState()
+                        ReportsScreen(
+                            productivitySlices = productivitySlices,
+                            foodSlices = foodSlices,
+                            selectedMonth = reportMonth,
+                            onMonthChange = { viewModel.setReportMonth(it) },
+                            onBack = { showReportsScreen = false }
+                        )
+                    }
+
+                    StickerTab.REWARDS -> {
+                        val streakDays by viewModel.streakDays.collectAsState()
+                        val loggedDates by viewModel.loggedDates.collectAsState()
+                        RewardsScreen(
+                            streakDays = streakDays,
+                            loggedDates = loggedDates,
+                            onBack = { showRewardsScreen = false }
+                        )
+                    }
+
+                    StickerTab.SETTINGS -> {
+                        val notificationConfig by viewModel.notificationConfig.collectAsState()
+                        if (showNotificationSettings) {
+                            NotificationSettingsScreen(
+                                config = notificationConfig,
+                                onConfigChange = { viewModel.updateNotificationConfig(it) },
+                                onTurnOff = {
+                                    viewModel.updateNotificationConfig(notificationConfig.copy(enabled = false))
+                                    showNotificationSettings = false
+                                },
+                                onBack = { showNotificationSettings = false }
+                            )
+                        } else {
+                            val isDarkTheme by viewModel.isDarkTheme.collectAsState()
+                            val promotionThreshold by viewModel.promotionThreshold.collectAsState()
+                            SettingsScreen(
+                                isDarkTheme = isDarkTheme,
+                                onToggleTheme = { viewModel.toggleTheme() },
+                                onManageCategories = { viewModel.openCategoryManagement() },
+                                promotionThreshold = promotionThreshold,
+                                onPromotionThresholdChange = { viewModel.setPromotionThreshold(it) },
+                                notificationConfig = notificationConfig,
+                                onNotificationConfigChange = { viewModel.updateNotificationConfig(it) },
+                                onOpenNotificationSettings = { showNotificationSettings = true },
+                                onBack = { viewModel.closeSettingsScreen() }
+                            )
                         }
                     }
                 }
             }
-
-            StickerButton(
-                onClick = { viewModel.openEntryScreen() },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 8.dp)
-                    .size(64.dp),
-                fill = c.mint,
-                radius = 18.dp,
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add entry", modifier = Modifier.size(32.dp))
-            }
         }
 
-        StickerNavBar(active = StickerTab.LEDGER, onSelect = onTab)
+        StickerNavBar(active = currentTab, onSelect = onTab)
     }
 }
 

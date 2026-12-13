@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
@@ -31,107 +33,125 @@ data class DonutSlice(
     val color: Color
 )
 
+/** Donut on the left, the list of items on the right. */
 @Composable
 fun DonutChart(
     slices: List<DonutSlice>,
     modifier: Modifier = Modifier,
-    centerLabel: String? = null
+    centerLabel: String? = null,
+    donutSize: Dp = 140.dp
 ) {
     val c = StickerTheme.colors
     val total = slices.sumOf { it.value.toDouble() }.toFloat()
     val outlineColor = c.outline
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    if (total <= 0f) {
         Box(
-            modifier = Modifier.size(200.dp),
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (total > 0f) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val outerWidth = 40.dp.toPx()
-                    val innerWidth = 33.dp.toPx()
-                    val arcSize = Size(size.width - outerWidth, size.height - outerWidth)
-                    val topLeft = Offset(outerWidth / 2f, outerWidth / 2f)
+            Text("No data yet", style = MaterialTheme.typography.bodyMedium, color = c.muted)
+        }
+        return
+    }
 
-                    // Outline ring first; the colored slices sit on top with small gaps
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // The donut
+        Box(
+            modifier = Modifier.size(donutSize),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Ring thickness scales with the donut size
+                val outerWidth = size.width * 0.20f
+                val innerWidth = size.width * 0.165f
+                val arcSize = Size(size.width - outerWidth, size.height - outerWidth)
+                val topLeft = Offset(outerWidth / 2f, outerWidth / 2f)
+
+                // Outline ring first; the colored slices sit on top with small gaps
+                drawArc(
+                    color = outlineColor,
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = outerWidth)
+                )
+
+                val gap = if (slices.size > 1) 4f else 0f
+                var startAngle = -90f
+                slices.forEach { slice ->
+                    val sweep = (slice.value / total) * 360f
                     drawArc(
-                        color = outlineColor,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
+                        color = slice.color,
+                        startAngle = startAngle + gap / 2f,
+                        sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = outerWidth)
+                        style = Stroke(width = innerWidth)
                     )
-
-                    val gap = if (slices.size > 1) 4f else 0f
-                    var startAngle = -90f
-                    slices.forEach { slice ->
-                        val sweep = (slice.value / total) * 360f
-                        drawArc(
-                            color = slice.color,
-                            startAngle = startAngle + gap / 2f,
-                            sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = innerWidth)
-                        )
-                        startAngle += sweep
-                    }
+                    startAngle += sweep
                 }
-                if (centerLabel != null) {
-                    Text(
-                        text = centerLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                        color = c.ink
-                    )
-                }
-            } else {
-                Text("No data", style = MaterialTheme.typography.bodyMedium, color = c.muted)
+            }
+            if (centerLabel != null) {
+                Text(
+                    text = centerLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    color = c.ink,
+                    modifier = Modifier.padding(horizontal = donutSize * 0.22f)
+                )
             }
         }
 
-        Spacer(modifier = Modifier.size(12.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
+        // The items
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             slices.forEach { slice ->
-                val percent = if (total > 0f) (slice.value / total * 100).toInt() else 0
+                val percent = (slice.value / total * 100).toInt()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Color key with the category icon inside
                     Box(
                         modifier = Modifier
-                            .size(22.dp)
+                            .size(26.dp)
                             .stickerCard(
                                 fill = slice.color,
                                 outline = c.outline,
                                 shadow = c.shadow,
-                                radius = 6.dp,
+                                radius = 8.dp,
                                 offset = 0.dp,
                                 borderWidth = 2.dp
-                            )
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    CategoryIcon(slice.icon, tint = c.ink, size = 20.dp)
-                    Spacer(modifier = Modifier.width(6.dp))
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CategoryIcon(slice.icon, tint = c.onPastel, size = 16.dp)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = slice.label,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = c.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Text("$percent%", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("$percent%", style = MaterialTheme.typography.labelLarge, color = c.ink)
                 }
             }
         }

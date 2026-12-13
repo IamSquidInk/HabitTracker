@@ -298,35 +298,35 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    val productivityReportData: StateFlow<List<DonutSlice>> = productivityEntries
-        .combine(categories) { entries, cats -> Pair(entries, cats) }
-        .map { (entries, cats) ->
-            val currentMonth = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault())
-                .format(java.util.Date())
-            val thisMonthEntries = entries.filter { it.date.startsWith(currentMonth) }
+    // Which month the Reports screen is showing ("yyyy-MM"); only the recent, visible months are allowed
+    private val _reportMonth = MutableStateFlow(currentMonthKey())
+    val reportMonth: StateFlow<String> = _reportMonth
 
-            val countByCategory = thisMonthEntries
+    fun setReportMonth(month: String) {
+        if (month in recentMonthKeys()) _reportMonth.value = month
+    }
+
+    val productivityReportData: StateFlow<List<DonutSlice>> =
+        combine(productivityEntries, categories, _reportMonth) { entries, cats, month ->
+            val countByCategory = entries
+                .filter { it.date.startsWith(month) }
                 .groupBy { it.categoryId }
                 .mapValues { (_, entriesForCategory) -> entriesForCategory.size }
 
             buildTopSlices(countByCategory, cats)
         }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val foodReportData: StateFlow<List<DonutSlice>> = foodEntries
-        .combine(categories) { entries, cats -> Pair(entries, cats) }
-        .map { (entries, cats) ->
-            val currentMonth = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault())
-                .format(java.util.Date())
-            val thisMonthEntries = entries.filter { it.date.startsWith(currentMonth) }
-
-            val countByCategory = thisMonthEntries
+    val foodReportData: StateFlow<List<DonutSlice>> =
+        combine(foodEntries, categories, _reportMonth) { entries, cats, month ->
+            val countByCategory = entries
+                .filter { it.date.startsWith(month) }
                 .groupBy { it.categoryId }
                 .mapValues { (_, entriesForCategory) -> entriesForCategory.size }
 
             buildTopSlices(countByCategory, cats)
         }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private fun buildTopSlices(valueByCategoryId: Map<Long, Int>, cats: Map<Long, Category>): List<DonutSlice> {
         val sorted = valueByCategoryId.entries.sortedByDescending { it.value }
