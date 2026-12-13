@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Menu
@@ -337,40 +338,57 @@ fun StickerValueField(
     }
 }
 
-/** 3-per-row category picker shared by both entry screens. */
+/** 3-per-row category picker shared by both entry screens. Pass onAddNew to show a "+ New" tile at the end. */
 @Composable
 fun CategoryGrid(
     categories: List<Category>,
     selectedCategory: Category?,
-    onCategorySelected: (Category) -> Unit
+    onCategorySelected: (Category) -> Unit,
+    onAddNew: (() -> Unit)? = null
 ) {
     val c = StickerTheme.colors
-    categories.chunked(3).forEach { rowCategories ->
+    // A null cell is the "+ New" tile
+    val cells: List<Category?> = categories + (if (onAddNew != null) listOf(null) else emptyList())
+
+    cells.chunked(3).forEach { rowCells ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            rowCategories.forEach { category ->
-                val selected = category.id == selectedCategory?.id
-                StickerButton(
-                    onClick = { onCategorySelected(category) },
-                    modifier = Modifier.weight(1f),
-                    fill = if (selected) categoryColor(category.id) else c.card,
-                    contentColor = if (selected) c.onPastel else c.ink,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                ) {
-                    CategoryIcon(category.icon, size = 22.dp)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        category.name,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+            rowCells.forEach { category ->
+                if (category == null) {
+                    StickerButton(
+                        onClick = { onAddNew?.invoke() },
+                        modifier = Modifier.weight(1f),
+                        fill = c.lilac,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("New", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                } else {
+                    val selected = category.id == selectedCategory?.id
+                    StickerButton(
+                        onClick = { onCategorySelected(category) },
+                        modifier = Modifier.weight(1f),
+                        fill = if (selected) categoryColor(category.id) else c.card,
+                        contentColor = if (selected) c.onPastel else c.ink,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        CategoryIcon(category.icon, size = 22.dp)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            category.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
                 }
             }
-            repeat(3 - rowCategories.size) {
+            repeat(3 - rowCells.size) {
                 Spacer(modifier = Modifier.weight(1f))
             }
         }

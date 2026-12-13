@@ -39,6 +39,7 @@ fun ProductivityEntryScreen(
     editingEntry: ProductivityEntry? = null,
     onRecord: (Long) -> Unit,
     onSaveEdit: (Long, String) -> Unit,
+    onCreateCategory: (String, String, TaskSection, (Category) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -49,11 +50,28 @@ fun ProductivityEntryScreen(
     val uniqueActivities = categories.filter { it.section == TaskSection.UNIQUE }
 
     var pendingTask by remember { mutableStateOf<Category?>(null) }
+    var showNewTask by remember { mutableStateOf(false) }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val isEditing = editingEntry != null
     val onTaskTap: (Category) -> Unit = { task ->
         if (isEditing) onCategorySelected(task) else pendingTask = task
+    }
+
+    if (showNewTask) {
+        NewCategoryDialog(
+            title = "New task",
+            defaultIcon = "Star",
+            sectionChoice = true,
+            onDismiss = { showNewTask = false },
+            onCreate = { name, icon, section ->
+                showNewTask = false
+                onCreateCategory(name, icon, section) { created ->
+                    // Logging: go straight to "Record this task?". Editing: select it.
+                    if (isEditing) onCategorySelected(created) else pendingTask = created
+                }
+            }
+        )
     }
 
     pendingTask?.let { task ->
@@ -107,14 +125,16 @@ fun ProductivityEntryScreen(
                 title = "Usual chores",
                 tasks = usualChores,
                 selectedCategory = selectedCategory,
-                onTaskTap = onTaskTap
+                onTaskTap = onTaskTap,
+                onAddNew = null
             )
             Spacer(modifier = Modifier.height(16.dp))
             TaskSectionBlock(
                 title = "Unique activities",
                 tasks = uniqueActivities,
                 selectedCategory = selectedCategory,
-                onTaskTap = onTaskTap
+                onTaskTap = onTaskTap,
+                onAddNew = { showNewTask = true }
             )
         }
 
@@ -152,21 +172,23 @@ private fun TaskSectionBlock(
     title: String,
     tasks: List<Category>,
     selectedCategory: Category?,
-    onTaskTap: (Category) -> Unit
+    onTaskTap: (Category) -> Unit,
+    onAddNew: (() -> Unit)?
 ) {
     Text(title, style = MaterialTheme.typography.titleMedium)
     Spacer(modifier = Modifier.height(8.dp))
     if (tasks.isEmpty()) {
         Text(
-            "Nothing here yet. Add tasks in Settings > Manage categories.",
+            if (onAddNew != null) "Nothing here yet. Tap New to add one." else "Nothing here yet.",
             style = MaterialTheme.typography.bodyMedium,
             color = StickerTheme.colors.muted
         )
-    } else {
-        CategoryGrid(
-            categories = tasks,
-            selectedCategory = selectedCategory,
-            onCategorySelected = onTaskTap
-        )
+        Spacer(modifier = Modifier.height(8.dp))
     }
+    CategoryGrid(
+        categories = tasks,
+        selectedCategory = selectedCategory,
+        onCategorySelected = onTaskTap,
+        onAddNew = onAddNew
+    )
 }

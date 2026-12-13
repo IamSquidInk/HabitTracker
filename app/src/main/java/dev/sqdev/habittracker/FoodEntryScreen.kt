@@ -42,6 +42,7 @@ fun FoodEntryScreen(
     editingEntry: FoodEntry? = null,
     onSave: (Long, String, String?, String) -> Unit,
     onSaveAndAddAnother: ((Long, String, String?, String) -> Unit)? = null,
+    onCreateCategory: (String, String, (Category) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -49,12 +50,25 @@ fun FoodEntryScreen(
     var mealName by remember { mutableStateOf(editingEntry?.name ?: "") }
     var remark by remember { mutableStateOf(editingEntry?.note ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showNewMealType by remember { mutableStateOf(false) }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val focusManager = LocalFocusManager.current
     val c = StickerTheme.colors
 
     // imePadding lifts the whole screen above the keyboard
+    if (showNewMealType) {
+        NewCategoryDialog(
+            title = "New meal type",
+            defaultIcon = "Restaurant",
+            onDismiss = { showNewMealType = false },
+            onCreate = { name, icon, _ ->
+                showNewMealType = false
+                onCreateCategory(name, icon) { created -> onCategorySelected(created) }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().imePadding().padding(16.dp)) {
 
         StickerHeader(
@@ -75,7 +89,8 @@ fun FoodEntryScreen(
             CategoryGrid(
                 categories = categories,
                 selectedCategory = selectedCategory,
-                onCategorySelected = onCategorySelected
+                onCategorySelected = onCategorySelected,
+                onAddNew = { showNewMealType = true }
             )
         }
 

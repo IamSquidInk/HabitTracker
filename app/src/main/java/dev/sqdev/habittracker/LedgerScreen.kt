@@ -231,6 +231,9 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         editingProductivityEntry = null
                         viewModel.closeEntryScreen()
                     },
+                    onCreateCategory = { name, icon, section, onCreated ->
+                        viewModel.createCategory(name, icon, LedgerType.PRODUCTIVITY, section, onCreated)
+                    },
                     onSaveEdit = { categoryId, date ->
                         editingProductivityEntry?.let { entry ->
                             viewModel.updateProductivityEntry(entry, categoryId, entry.hours, entry.minutes, entry.note, date)
@@ -263,6 +266,9 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     },
                     onSaveAndAddAnother = { categoryId, name, note, date ->
                         viewModel.addFoodEntry(categoryId, name, note, date)
+                    },
+                    onCreateCategory = { name, icon, onCreated ->
+                        viewModel.createCategory(name, icon, LedgerType.FOOD, TaskSection.UNIQUE, onCreated)
                     },
                     onBack = {
                         editingFoodEntry = null

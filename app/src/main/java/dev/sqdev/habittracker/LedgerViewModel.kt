@@ -237,6 +237,28 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // Used by the "+ New" tile on the entry screens: creates the category, then hands it back
+    fun createCategory(
+        name: String,
+        icon: String,
+        ledgerType: LedgerType,
+        section: TaskSection,
+        onCreated: (Category) -> Unit
+    ) {
+        viewModelScope.launch {
+            val category = Category(
+                name = name,
+                icon = icon,
+                ledgerType = ledgerType,
+                isCustom = true,
+                section = section,
+                autoManaged = section == TaskSection.UNIQUE
+            )
+            val id = db.categoryDao().insert(category)
+            onCreated(category.copy(id = id))
+        }
+    }
+
     fun updateCategory(category: Category, newName: String, newIcon: String) {
         viewModelScope.launch {
             db.categoryDao().update(category.copy(name = newName, icon = newIcon))
