@@ -1,0 +1,49 @@
+# How to install
+
+There are two ways to get the app: download it (easiest), or build it yourself.
+
+## Option 1: Download the APK (recommended)
+
+You need an Android phone. The app needs Android [TODO: minimum version, for example 8.0] or newer.
+
+1. On your phone, open the [Releases page](https://github.com/[TODO: USERNAME]/[TODO: REPO]/releases).
+2. Under the latest release, tap the file ending in **`.apk`** (under "Assets") to download it.
+3. When it finishes, tap the downloaded file to open it.
+4. If Android says your browser or file manager isn't allowed to install apps, tap **Settings** on that message and turn on **Allow from this source**. Then go back and tap the file again.
+5. Tap **Install**. If Google Play Protect warns about an unknown developer, that's because the app isn't on the Play Store. Tap **Install anyway** if you trust it.
+6. Open the app. On Android 13 and newer it will ask if it can send notifications when you turn reminders on. You can say no and use the app without them.
+
+### Updating
+
+Download the newer APK from Releases and install it over the old one. Your data is kept.
+
+### If it doesn't install
+
+- **"App not installed":** if you installed a version from a different source before, uninstall it first, then install again. This removes your saved data.
+- **"There was a problem parsing the package":** the download may be incomplete. Download it again.
+- **The install button is greyed out:** you may need to allow installs from your browser or file manager (step 4).
+
+## Option 2: Build it yourself
+
+You'll need [Android Studio](https://developer.android.com/studio) (the current stable version).
+
+1. Clone the project:
+   ```
+   git clone https://github.com/[TODO: USERNAME]/[TODO: REPO].git
+   ```
+2. In Android Studio, choose **File > Open** and select the project folder.
+3. Wait for Gradle to finish syncing. This can take a few minutes the first time.
+4. Pick where to run it:
+   - **Emulator:** open **Device Manager** and create a virtual phone.
+   - **Your phone:** turn on **Developer options** and **USB debugging**, then plug it in and allow the connection.
+5. Press the green **Run** button.
+
+### Build an APK file
+
+1. Choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
+2. When it finishes, click **locate** in the pop-up. The file is at `app/build/outputs/apk/debug/app-debug.apk`.
+3. Copy it to your phone and follow Option 1 from step 3.
+
+## Your data
+
+Everything is stored on your phone only. Uninstalling the app deletes it, so there's no cloud backup yet.
