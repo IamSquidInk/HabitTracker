@@ -138,7 +138,8 @@ fun ReportsScreen(
             Spacer(modifier = Modifier.height(12.dp))
             DonutChart(
                 slices = productivitySlices,
-                centerLabel = if (totalTasks > 0) "$totalTasks tasks" else null
+                centerNumber = if (totalTasks > 0) totalTasks else null,
+                centerUnit = "tasks"
             )
         }
 
@@ -147,7 +148,8 @@ fun ReportsScreen(
             Spacer(modifier = Modifier.height(12.dp))
             DonutChart(
                 slices = foodSlices,
-                centerLabel = if (totalMeals > 0) "$totalMeals meals" else null
+                centerNumber = if (totalMeals > 0) totalMeals else null,
+                centerUnit = "meals"
             )
         }
     }

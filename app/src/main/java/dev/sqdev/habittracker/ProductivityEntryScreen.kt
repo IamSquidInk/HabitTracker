@@ -1,6 +1,7 @@
 package dev.sqdev.habittracker
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ fun ProductivityEntryScreen(
     onCategorySelected: (Category) -> Unit,
     editingEntry: ProductivityEntry? = null,
     onRecord: (Long) -> Unit,
+    onDone: () -> Unit,
     onSaveEdit: (Long, String) -> Unit,
     onCreateCategory: (String, String, TaskSection, (Category) -> Unit) -> Unit,
     onBack: () -> Unit
@@ -51,6 +53,8 @@ fun ProductivityEntryScreen(
 
     var pendingTask by remember { mutableStateOf<Category?>(null) }
     var showNewTask by remember { mutableStateOf(false) }
+    // The task that was just recorded; while set, the pop and confetti play, then the screen closes
+    var celebrating by remember { mutableStateOf<Category?>(null) }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val isEditing = editingEntry != null
@@ -91,6 +95,7 @@ fun ProductivityEntryScreen(
                     onClick = {
                         pendingTask = null
                         onRecord(task.id)
+                        celebrating = task
                     },
                     fill = c.mint
                 ) {
@@ -106,63 +111,74 @@ fun ProductivityEntryScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
 
-        StickerHeader(
-            title = if (isEditing) "Edit entry" else "Record a task",
-            onBack = onBack
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-        ) {
-            TaskSectionBlock(
-                title = "Usual chores",
-                tasks = usualChores,
-                selectedCategory = selectedCategory,
-                onTaskTap = onTaskTap,
-                onAddNew = null
+            StickerHeader(
+                title = if (isEditing) "Edit entry" else "Record a task",
+                onBack = onBack
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            TaskSectionBlock(
-                title = "Unique activities",
-                tasks = uniqueActivities,
-                selectedCategory = selectedCategory,
-                onTaskTap = onTaskTap,
-                onAddNew = { showNewTask = true }
-            )
-        }
 
-        if (isEditing) {
-            Spacer(modifier = Modifier.height(8.dp))
-            StickerCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(12.dp)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             ) {
-                Row(
+                TaskSectionBlock(
+                    title = "Usual chores",
+                    tasks = usualChores,
+                    selectedCategory = selectedCategory,
+                    onTaskTap = onTaskTap,
+                    onAddNew = null
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                TaskSectionBlock(
+                    title = "Unique activities",
+                    tasks = uniqueActivities,
+                    selectedCategory = selectedCategory,
+                    onTaskTap = onTaskTap,
+                    onAddNew = { showNewTask = true }
+                )
+            }
+
+            if (isEditing) {
+                Spacer(modifier = Modifier.height(8.dp))
+                StickerCard(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    contentPadding = PaddingValues(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        DatePickerField(date = entryDate, onDateChange = { entryDate = it })
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    StickerButton(
-                        onClick = {
-                            selectedCategory?.let { onSaveEdit(it.id, entryDate) }
-                        },
-                        enabled = selectedCategory != null,
-                        fill = c.mint
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = "Save")
+                        Column(modifier = Modifier.weight(1f)) {
+                            DatePickerField(date = entryDate, onDateChange = { entryDate = it })
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        StickerButton(
+                            onClick = {
+                                selectedCategory?.let { onSaveEdit(it.id, entryDate) }
+                            },
+                            enabled = selectedCategory != null,
+                            fill = c.mint
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = "Save")
+                        }
                     }
                 }
             }
+        }
+
+        celebrating?.let { task ->
+            CelebrationOverlay(
+                icon = task.icon,
+                color = categoryColor(task.id),
+                text = "Recorded!",
+                onFinished = onDone
+            )
         }
     }
 }

@@ -1,5 +1,8 @@
 package dev.sqdev.habittracker
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -24,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
 data class DonutSlice(
@@ -39,11 +45,21 @@ fun DonutChart(
     slices: List<DonutSlice>,
     modifier: Modifier = Modifier,
     centerLabel: String? = null,
+    centerNumber: Int? = null,      // when set, the middle counts up to this number
+    centerUnit: String = "",        // e.g. "tasks"
     donutSize: Dp = 140.dp
 ) {
     val c = StickerTheme.colors
     val total = slices.sumOf { it.value.toDouble() }.toFloat()
     val outlineColor = c.outline
+
+    // 0 -> 1 every time the slices change (opening Reports, switching months)
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(slices) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+    }
+    val animated = progress.value
 
     if (total <= 0f) {
         Box(
@@ -73,11 +89,13 @@ fun DonutChart(
                 val arcSize = Size(size.width - outerWidth, size.height - outerWidth)
                 val topLeft = Offset(outerWidth / 2f, outerWidth / 2f)
 
-                // Outline ring first; the colored slices sit on top with small gaps
+                val limit = 360f * animated
+
+                // Outline ring first; it grows around the circle with the slices
                 drawArc(
                     color = outlineColor,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
+                    startAngle = -90f,
+                    sweepAngle = limit,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
@@ -85,24 +103,33 @@ fun DonutChart(
                 )
 
                 val gap = if (slices.size > 1) 4f else 0f
-                var startAngle = -90f
+                var cumulative = 0f
                 slices.forEach { slice ->
                     val sweep = (slice.value / total) * 360f
-                    drawArc(
-                        color = slice.color,
-                        startAngle = startAngle + gap / 2f,
-                        sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = innerWidth)
-                    )
-                    startAngle += sweep
+                    val visible = (limit - cumulative).coerceIn(0f, sweep)
+                    if (visible > 0f) {
+                        val fraction = visible / sweep
+                        drawArc(
+                            color = slice.color,
+                            startAngle = -90f + cumulative + gap / 2f,
+                            sweepAngle = ((sweep - gap) * fraction).coerceAtLeast(0.5f),
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = innerWidth)
+                        )
+                    }
+                    cumulative += sweep
                 }
             }
-            if (centerLabel != null) {
+            val centerText = if (centerNumber != null) {
+                "${(centerNumber * animated).roundToInt()} $centerUnit".trim()
+            } else {
+                centerLabel
+            }
+            if (centerText != null) {
                 Text(
-                    text = centerLabel,
+                    text = centerText,
                     style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center,
                     maxLines = 2,

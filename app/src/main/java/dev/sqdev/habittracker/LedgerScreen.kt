@@ -147,6 +147,66 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
         }
     }
 
+    selectedProductivityEntry?.let { entry ->
+        val category = categories[entry.categoryId]
+        EntryDetailDialog(
+            icon = category?.icon ?: "❓",
+            accent = categoryColor(entry.categoryId),
+            title = category?.name ?: "Unknown",
+            trailing = legacyDuration(entry),
+            details = listOfNotNull(
+                "Date" to entry.date,
+                "Time" to entry.time,
+                // new task entries have no remark; older ones may still have one
+                entry.note?.takeIf { it.isNotBlank() }?.let { "Remark" to it }
+            ),
+            onEdit = {
+                editingProductivityEntry = entry
+                selectedProductivityEntry = null
+                viewModel.openEntryScreen()
+            },
+            onDuplicate = {
+                viewModel.duplicateProductivityEntry(entry)
+                selectedProductivityEntry = null
+            },
+            onDelete = {
+                viewModel.deleteProductivityEntry(entry)
+                selectedProductivityEntry = null
+            },
+            onDismiss = { selectedProductivityEntry = null }
+        )
+    }
+
+    selectedFoodEntry?.let { entry ->
+        val category = categories[entry.categoryId]
+        EntryDetailDialog(
+            icon = category?.icon ?: "❓",
+            accent = categoryColor(entry.categoryId),
+            title = entry.name,
+            trailing = "",
+            details = listOf(
+                "Date" to entry.date,
+                "Time" to entry.time,
+                "Meal Type" to (category?.name ?: "Unknown"),
+                "Remark" to (entry.note ?: "-")
+            ),
+            onEdit = {
+                editingFoodEntry = entry
+                selectedFoodEntry = null
+                viewModel.openEntryScreen()
+            },
+            onDuplicate = {
+                viewModel.duplicateFoodEntry(entry)
+                selectedFoodEntry = null
+            },
+            onDelete = {
+                viewModel.deleteFoodEntry(entry)
+                selectedFoodEntry = null
+            },
+            onDismiss = { selectedFoodEntry = null }
+        )
+    }
+
     if (showEntryScreen) {
         var selectedCategory by remember(editingProductivityEntry, editingFoodEntry) {
             mutableStateOf(
@@ -165,8 +225,8 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     selectedCategory = selectedCategory,
                     onCategorySelected = { selectedCategory = it },
                     editingEntry = editingProductivityEntry,
-                    onRecord = { categoryId ->
-                        viewModel.logTask(categoryId)
+                    onRecord = { categoryId -> viewModel.logTask(categoryId) },
+                    onDone = {
                         editingProductivityEntry = null
                         viewModel.closeEntryScreen()
                     },
