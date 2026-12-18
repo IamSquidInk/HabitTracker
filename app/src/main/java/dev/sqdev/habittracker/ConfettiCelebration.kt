@@ -1,25 +1,35 @@
 package dev.sqdev.habittracker
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -38,7 +48,6 @@ import dev.sqdev.habittracker.ui.theme.StickerTheme
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class ConfettiPiece(
@@ -109,19 +118,21 @@ fun ConfettiBurst(
 }
 
 /**
- * Full-screen "pop": a big sticker bounces in with confetti, then calls onFinished.
- * It also blocks taps while it's showing.
+ * Full-screen "pop": a big sticker bounces in with confetti. When the confetti is done,
+ * it asks "Add another entry?" and calls onYes or onNo. It blocks taps while it's showing.
  */
 @Composable
 fun CelebrationOverlay(
     icon: String,
     color: Color,
     text: String,
-    onFinished: () -> Unit
+    onYes: () -> Unit,
+    onNo: () -> Unit
 ) {
     val c = StickerTheme.colors
     val scale = remember { Animatable(0.4f) }
     val progress = remember { Animatable(0f) }
+    var showQuestion by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         launch {
@@ -133,9 +144,9 @@ fun CelebrationOverlay(
                 )
             )
         }
-        launch { progress.animateTo(1f, tween(1400, easing = LinearEasing)) }
-        delay(1200)
-        onFinished()
+        progress.animateTo(1f, tween(1400, easing = LinearEasing))
+        // The confetti is finished, now ask
+        showQuestion = true
     }
 
     Box(
@@ -153,6 +164,7 @@ fun CelebrationOverlay(
             outline = c.outline,
             modifier = Modifier.fillMaxSize()
         )
+
         Column(
             modifier = Modifier.scale(scale.value),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -172,6 +184,41 @@ fun CelebrationOverlay(
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(text, style = MaterialTheme.typography.headlineSmall, color = c.ink)
+        }
+
+        // Under the icon; it has its own spot so the icon never moves when this appears
+        AnimatedVisibility(
+            visible = showQuestion,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset(y = 160.dp),
+            enter = fadeIn(tween(250)) + slideInVertically(tween(250)) { it / 2 }
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Add another entry?",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.ink
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StickerButton(
+                        onClick = onNo,
+                        modifier = Modifier.width(110.dp),
+                        fill = c.card,
+                        contentColor = c.ink
+                    ) {
+                        Text("No", style = MaterialTheme.typography.labelLarge)
+                    }
+                    StickerButton(
+                        onClick = onYes,
+                        modifier = Modifier.width(110.dp),
+                        fill = c.mint
+                    ) {
+                        Text("Yes", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
     }
 }

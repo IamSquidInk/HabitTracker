@@ -53,7 +53,7 @@ fun ProductivityEntryScreen(
 
     var pendingTask by remember { mutableStateOf<Category?>(null) }
     var showNewTask by remember { mutableStateOf(false) }
-    // The task that was just recorded; while set, the pop and confetti play, then the screen closes
+    // The task that was just recorded; while set, the pop and confetti play, then it asks about another entry
     var celebrating by remember { mutableStateOf<Category?>(null) }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
@@ -177,7 +177,8 @@ fun ProductivityEntryScreen(
                 icon = task.icon,
                 color = categoryColor(task.id),
                 text = "Recorded!",
-                onFinished = onDone
+                onYes = { celebrating = null },   // stay here and record another one
+                onNo = onDone                      // back to the ledger
             )
         }
     }
