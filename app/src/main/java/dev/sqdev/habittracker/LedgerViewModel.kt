@@ -145,6 +145,13 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         .map { dates -> computeStreak(dates) }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
+    // Tasks and meals per day for the last 7 days (Reports graph)
+    val weeklyActivity: StateFlow<List<DayActivity>> =
+        combine(productivityEntries, foodEntries) { productivity, food ->
+            buildWeeklyActivity(productivity, food)
+        }
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     // One tap on a task (after the "Record this task?" confirmation)
     fun logTask(categoryId: Long) {
         addProductivityEntry(categoryId, 0, 0, null, todayDateString())
@@ -422,7 +429,33 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // Kept at the very end so every property above is ready before this runs
+    // One time: the original default categories still carry the old emoji; give them icons from the new set
+    private suspend fun convertOldDefaultIcons() {
+        if (prefs.getBoolean("old_icons_converted", false)) return
+
+        val newIconByName = mapOf(
+            "Breakfast" to "FreeBreakfast",
+            "Lunch" to "LunchDining",
+            "Dinner" to "DinnerDining",
+            "Snack" to "Cookie",
+            "Exercise" to "FitnessCenter",
+            "Coding" to "Code",
+            "Studying" to "School",
+            "Reading" to "MenuBook"
+        )
+        listOf(LedgerType.FOOD, LedgerType.PRODUCTIVITY).forEach { type ->
+            db.categoryDao().getActiveCategoriesOnce(type).forEach { category ->
+                val newIcon = newIconByName[category.name]
+                if (newIcon != null && !CATEGORY_ICONS.containsKey(category.icon)) {
+                    db.categoryDao().update(category.copy(icon = newIcon))
+                }
+            }
+        }
+        prefs.edit().putBoolean("old_icons_converted", true).apply()
+    }
+
     init {
+        viewModelScope.launch { convertOldDefaultIcons() }
         viewModelScope.launch { runMonthlyCheckIfNeeded() }
         // Make sure the next reminders are scheduled (e.g. after an app update)
         NotificationScheduler.refresh(getApplication<Application>(), reset = false)

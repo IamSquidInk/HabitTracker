@@ -34,6 +34,7 @@ import dev.sqdev.habittracker.ui.theme.StickerTheme
 fun ReportsScreen(
     productivitySlices: List<DonutSlice>,
     foodSlices: List<DonutSlice>,
+    weeklyActivity: List<DayActivity>,
     selectedMonth: String,
     onMonthChange: (String) -> Unit,
     onBack: () -> Unit
@@ -151,6 +152,13 @@ fun ReportsScreen(
                 centerNumber = if (totalMeals > 0) totalMeals else null,
                 centerUnit = "meals"
             )
+        }
+
+        // The last 7 days, no matter which month is picked above
+        StickerCard(modifier = Modifier.fillMaxWidth()) {
+            Text("This week", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(12.dp))
+            WeeklyActivityChart(data = weeklyActivity)
         }
     }
 }
