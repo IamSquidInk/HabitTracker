@@ -2,6 +2,12 @@ package dev.sqdev.habittracker
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +41,8 @@ fun ReportsScreen(
     productivitySlices: List<DonutSlice>,
     foodSlices: List<DonutSlice>,
     weeklyActivity: List<DayActivity>,
+    reportWeek: Int,
+    onWeekChange: (Int) -> Unit,
     selectedMonth: String,
     onMonthChange: (String) -> Unit,
     onBack: () -> Unit
@@ -98,16 +106,12 @@ fun ReportsScreen(
 
         // Month selector: arrows to step through months, tap the middle to pick one
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StickerButton(
-                onClick = { onMonthChange(months[index + 1]) },
+            PlainArrow(
+                icon = Icons.Default.KeyboardArrowLeft,
+                description = "Earlier month",
                 enabled = canGoBack,
-                modifier = Modifier.size(52.dp),
-                fill = c.card,
-                contentColor = c.ink,
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Earlier month")
-            }
+                onClick = { onMonthChange(months[index + 1]) }
+            )
             StickerCard(
                 modifier = Modifier
                     .weight(1f)
@@ -122,16 +126,12 @@ fun ReportsScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            StickerButton(
-                onClick = { onMonthChange(months[index - 1]) },
+            PlainArrow(
+                icon = Icons.Default.KeyboardArrowRight,
+                description = "Later month",
                 enabled = canGoForward,
-                modifier = Modifier.size(52.dp),
-                fill = c.card,
-                contentColor = c.ink,
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Later month")
-            }
+                onClick = { onMonthChange(months[index - 1]) }
+            )
         }
 
         StickerCard(modifier = Modifier.fillMaxWidth()) {
@@ -154,11 +154,64 @@ fun ReportsScreen(
             )
         }
 
-        // The last 7 days, no matter which month is picked above
+        // One week of the month picked above; step through its weeks with the arrows
         StickerCard(modifier = Modifier.fillMaxWidth()) {
-            Text("This week", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(12.dp))
+            Text("Weekly activity", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val lastWeek = lastWeekIndexFor(selectedMonth)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PlainArrow(
+                    icon = Icons.Default.KeyboardArrowLeft,
+                    description = "Earlier week",
+                    enabled = reportWeek > 0,
+                    onClick = { onWeekChange(reportWeek - 1) }
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Week ${reportWeek + 1}", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        weekRangeLabel(selectedMonth, reportWeek),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.muted
+                    )
+                }
+                PlainArrow(
+                    icon = Icons.Default.KeyboardArrowRight,
+                    description = "Later week",
+                    enabled = reportWeek < lastWeek,
+                    onClick = { onWeekChange(reportWeek + 1) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
             WeeklyActivityChart(data = weeklyActivity)
         }
+    }
+}
+
+/** A quiet < or > without a button box around it. */
+@Composable
+private fun PlainArrow(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val c = StickerTheme.colors
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (enabled) c.ink else c.ink.copy(alpha = 0.25f)
+        )
     }
 }

@@ -145,13 +145,6 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         .map { dates -> computeStreak(dates) }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
-    // Tasks and meals per day for the last 7 days (Reports graph)
-    val weeklyActivity: StateFlow<List<DayActivity>> =
-        combine(productivityEntries, foodEntries) { productivity, food ->
-            buildWeeklyActivity(productivity, food)
-        }
-            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
     // One tap on a task (after the "Record this task?" confirmation)
     fun logTask(categoryId: Long) {
         addProductivityEntry(categoryId, 0, 0, null, todayDateString())
@@ -309,9 +302,27 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     private val _reportMonth = MutableStateFlow(currentMonthKey())
     val reportMonth: StateFlow<String> = _reportMonth
 
+    // Which week of that month the weekly graph shows (0 = days 1-7, and so on)
+    private val _reportWeek = MutableStateFlow(defaultWeekIndex(currentMonthKey()))
+    val reportWeek: StateFlow<Int> = _reportWeek
+
     fun setReportMonth(month: String) {
-        if (month in recentMonthKeys()) _reportMonth.value = month
+        if (month in recentMonthKeys()) {
+            _reportMonth.value = month
+            _reportWeek.value = defaultWeekIndex(month)   // the latest week of that month
+        }
     }
+
+    fun setReportWeek(index: Int) {
+        _reportWeek.value = index.coerceIn(0, lastWeekIndexFor(_reportMonth.value))
+    }
+
+    // Tasks and meals per day for the chosen week (Reports graph)
+    val weeklyActivity: StateFlow<List<DayActivity>> =
+        combine(productivityEntries, foodEntries, _reportMonth, _reportWeek) { productivity, food, month, week ->
+            buildWeeklyActivity(productivity, food, month, week)
+        }
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val productivityReportData: StateFlow<List<DonutSlice>> =
         combine(productivityEntries, categories, _reportMonth) { entries, cats, month ->

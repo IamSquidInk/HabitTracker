@@ -37,38 +37,47 @@ import java.util.Locale
 
 /** How many tasks and meals were logged on one day. */
 data class DayActivity(
-    val label: String,     // M, T, W...
+    val label: String,       // M, T, W...
+    val dayOfMonth: Int,
     val tasks: Int,
     val meals: Int,
-    val isToday: Boolean
+    val isToday: Boolean,
+    val isFuture: Boolean    // days that haven't happened yet get no point
 )
 
-/** The last 7 days, oldest first, ending with today. */
+/** The days of one week of the chosen month (see weekRanges). */
 fun buildWeeklyActivity(
     productivity: List<ProductivityEntry>,
-    food: List<FoodEntry>
+    food: List<FoodEntry>,
+    monthKey: String,
+    weekIndex: Int
 ): List<DayActivity> {
-    val keyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    val range = weekRanges(monthKey).getOrNull(weekIndex) ?: return emptyList()
+    val parts = monthKey.split("-")
+    val year = parts[0].toInt()
+    val month = parts[1].toInt() - 1
     val labelFormat = SimpleDateFormat("EEEEE", Locale.getDefault())
-    val day = Calendar.getInstance()
-    day.add(Calendar.DAY_OF_YEAR, -6)
+    val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(java.util.Date())
 
-    return (0..6).map { index ->
-        val key = keyFormat.format(day.time)
-        val activity = DayActivity(
-            label = labelFormat.format(day.time),
+    return range.map { day ->
+        val key = "$monthKey-${day.toString().padStart(2, '0')}"
+        val calendar = Calendar.getInstance()
+        calendar.clear()
+        calendar.set(year, month, day)
+        DayActivity(
+            label = labelFormat.format(calendar.time),
+            dayOfMonth = day,
             tasks = productivity.count { it.date == key },
             meals = food.count { it.date == key },
-            isToday = index == 6
+            isToday = key == todayKey,
+            isFuture = key > todayKey
         )
-        day.add(Calendar.DAY_OF_YEAR, 1)
-        activity
     }
 }
 
 /**
- * Line graph of the last 7 days. A day with nothing logged sits on the bottom line,
- * and the line rises with more entries.
+ * Line graph of one week. A day with nothing logged sits on the bottom line,
+ * and the line rises with more entries. Days that haven't happened yet get no point.
  */
 @Composable
 fun WeeklyActivityChart(
@@ -160,28 +169,40 @@ fun WeeklyActivityChart(
                 }
             }
 
-            drawSeries(data.map { it.meals }, mealColor)
-            drawSeries(data.map { it.tasks }, taskColor)
+            // Only up to today: later days in the current week are left empty
+            val shown = data.takeWhile { !it.isFuture }
+            drawSeries(shown.map { it.meals }, mealColor)
+            drawSeries(shown.map { it.tasks }, taskColor)
         }
 
-        // Day letters under each point
+        // Day letter and date under each point
         Row(modifier = Modifier.fillMaxWidth()) {
             data.forEach { day ->
-                Text(
-                    text = day.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (day.isToday) FontWeight.ExtraBold else null,
-                    color = if (day.isToday) c.ink else c.muted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = day.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (day.isToday) FontWeight.ExtraBold else null,
+                        color = if (day.isToday) c.ink else c.muted,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = day.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.muted,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "${data.sumOf { it.tasks }} tasks and ${data.sumOf { it.meals }} meals in the last 7 days",
+            text = "${data.sumOf { it.tasks }} tasks and ${data.sumOf { it.meals }} meals this week",
             style = MaterialTheme.typography.bodySmall,
             color = c.muted
         )
