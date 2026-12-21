@@ -48,6 +48,7 @@ import dev.sqdev.habittracker.ui.theme.StickerTheme
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class ConfettiPiece(
@@ -119,7 +120,8 @@ fun ConfettiBurst(
 
 /**
  * Full-screen "pop": a big sticker bounces in with confetti. When the confetti is done,
- * it asks "Add another entry?" and calls onYes or onNo. It blocks taps while it's showing.
+ * it asks "Add another entry?" and calls onYes or onNo. With askAnother = false it skips the
+ * question and calls onYes by itself right after the confetti. It blocks taps while it's showing.
  */
 @Composable
 fun CelebrationOverlay(
@@ -127,7 +129,8 @@ fun CelebrationOverlay(
     color: Color,
     text: String,
     onYes: () -> Unit,
-    onNo: () -> Unit
+    onNo: () -> Unit,
+    askAnother: Boolean = true
 ) {
     val c = StickerTheme.colors
     val scale = remember { Animatable(0.4f) }
@@ -145,8 +148,13 @@ fun CelebrationOverlay(
             )
         }
         progress.animateTo(1f, tween(1400, easing = LinearEasing))
-        // The confetti is finished, now ask
-        showQuestion = true
+        if (askAnother) {
+            // The confetti is finished, now ask
+            showQuestion = true
+        } else {
+            delay(150)
+            onYes()
+        }
     }
 
     Box(

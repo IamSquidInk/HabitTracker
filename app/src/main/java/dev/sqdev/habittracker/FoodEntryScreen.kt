@@ -1,6 +1,7 @@
 package dev.sqdev.habittracker
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ fun FoodEntryScreen(
     onSave: (Long, String, String?, String) -> Unit,
     onSaveAndAddAnother: ((Long, String, String?, String) -> Unit)? = null,
     onCreateCategory: (String, String, (Category) -> Unit) -> Unit,
+    onDone: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -51,6 +53,8 @@ fun FoodEntryScreen(
     var remark by remember { mutableStateOf(editingEntry?.note ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showNewMealType by remember { mutableStateOf(false) }
+    // Set right after a new meal is saved: the pop and confetti play for this
+    var celebration by remember { mutableStateOf<FoodCelebration?>(null) }
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val focusManager = LocalFocusManager.current
@@ -69,101 +73,83 @@ fun FoodEntryScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding().padding(16.dp)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding().padding(16.dp)) {
 
-        StickerHeader(
-            title = if (editingEntry == null) "New meal" else "Edit meal",
-            onBack = onBack
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text("Select Meal Type", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            CategoryGrid(
-                categories = categories,
-                selectedCategory = selectedCategory,
-                onCategorySelected = onCategorySelected,
-                onAddNew = { showNewMealType = true }
+            StickerHeader(
+                title = if (editingEntry == null) "New meal" else "Edit meal",
+                onBack = onBack
             )
-        }
 
-        errorMessage?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        }
+            Spacer(modifier = Modifier.height(12.dp))
 
-        StickerCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(12.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text("Select Meal Type", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(8.dp))
+                CategoryGrid(
+                    categories = categories,
+                    selectedCategory = selectedCategory,
+                    onCategorySelected = onCategorySelected,
+                    onAddNew = { showNewMealType = true }
+                )
+            }
 
-                // Left column: meal name + remark
-                Column(modifier = Modifier.weight(0.62f)) {
-                    StickerTextField(
-                        value = mealName,
-                        onValueChange = { mealName = it },
-                        label = "What did you eat?",
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = false,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
-                    )
+            errorMessage?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+            StickerCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth()) {
 
-                    StickerTextField(
-                        value = remark,
-                        onValueChange = { remark = it },
-                        label = "Remark",
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = false,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-                    )
-                }
+                    // Left column: meal name + remark
+                    Column(modifier = Modifier.weight(0.62f)) {
+                        StickerTextField(
+                            value = mealName,
+                            onValueChange = { mealName = it },
+                            label = "What did you eat?",
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = false,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
+                        )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                // Right column: Date + Save buttons
-                Column(
-                    modifier = Modifier.weight(0.38f),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    DatePickerField(date = entryDate, onDateChange = { entryDate = it })
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    StickerButton(
-                        onClick = {
-                            when {
-                                selectedCategory == null -> errorMessage = "Please select a meal type"
-                                mealName.isBlank() -> errorMessage = "Please enter what you ate"
-                                else -> {
-                                    errorMessage = null
-                                    onSave(selectedCategory.id, mealName.trim(), remark.ifBlank { null }, entryDate)
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        fill = c.mint
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = "Save")
+                        StickerTextField(
+                            value = remark,
+                            onValueChange = { remark = it },
+                            label = "Remark",
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = false,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                        )
                     }
 
-                    if (editingEntry == null && onSaveAndAddAnother != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    // Right column: Date + Save buttons
+                    Column(
+                        modifier = Modifier.weight(0.38f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        DatePickerField(date = entryDate, onDateChange = { entryDate = it })
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
                         StickerButton(
                             onClick = {
                                 when {
@@ -171,20 +157,63 @@ fun FoodEntryScreen(
                                     mealName.isBlank() -> errorMessage = "Please enter what you ate"
                                     else -> {
                                         errorMessage = null
-                                        onSaveAndAddAnother(selectedCategory.id, mealName.trim(), remark.ifBlank { null }, entryDate)
-                                        mealName = ""
-                                        remark = ""
+                                        onSave(selectedCategory.id, mealName.trim(), remark.ifBlank { null }, entryDate)
+                                        if (editingEntry != null) {
+                                            // Editing: just go back
+                                            onDone()
+                                        } else {
+                                            mealName = ""
+                                            remark = ""
+                                            celebration = FoodCelebration(selectedCategory, askAnother = true)
+                                        }
                                     }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            fill = c.lilac
+                            fill = c.mint
                         ) {
-                            Icon(Icons.Default.AddCircle, contentDescription = "Save and add another")
+                            Icon(Icons.Default.Check, contentDescription = "Save")
+                        }
+
+                        if (editingEntry == null && onSaveAndAddAnother != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            StickerButton(
+                                onClick = {
+                                    when {
+                                        selectedCategory == null -> errorMessage = "Please select a meal type"
+                                        mealName.isBlank() -> errorMessage = "Please enter what you ate"
+                                        else -> {
+                                            errorMessage = null
+                                            onSaveAndAddAnother(selectedCategory.id, mealName.trim(), remark.ifBlank { null }, entryDate)
+                                            mealName = ""
+                                            remark = ""
+                                            // Same pop, but no question: it returns to this screen by itself
+                                            celebration = FoodCelebration(selectedCategory, askAnother = false)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                fill = c.lilac
+                            ) {
+                                Icon(Icons.Default.AddCircle, contentDescription = "Save and add another")
+                            }
                         }
                     }
                 }
             }
         }
+
+        celebration?.let { shown ->
+            CelebrationOverlay(
+                icon = shown.category.icon,
+                color = categoryColor(shown.category.id),
+                text = "Saved!",
+                askAnother = shown.askAnother,
+                onYes = { celebration = null },   // stay on this screen for the next meal
+                onNo = onDone                      // back to the ledger
+            )
+        }
     }
 }
+
+private data class FoodCelebration(val category: Category, val askAnother: Boolean)

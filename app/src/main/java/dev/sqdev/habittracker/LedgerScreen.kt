@@ -260,6 +260,8 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         } else {
                             viewModel.addFoodEntry(categoryId, name, note, date)
                         }
+                    },
+                    onDone = {
                         editingFoodEntry = null
                         viewModel.closeEntryScreen()
                     },
