@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -464,7 +465,7 @@ fun StickerDialog(
     }
 }
 
-enum class StickerTab { LEDGER, REPORTS, REWARDS, SETTINGS }
+enum class StickerTab { LEDGER, REPORTS, REWARDS, PROFILE }
 
 @Composable
 fun StickerNavBar(
@@ -506,13 +507,13 @@ fun StickerNavBar(
                         StickerTab.LEDGER -> "Ledger"
                         StickerTab.REPORTS -> "Reports"
                         StickerTab.REWARDS -> "Rewards"
-                        StickerTab.SETTINGS -> "Settings"
+                        StickerTab.PROFILE -> "Profile"
                     }
                     val icon = when (tab) {
                         StickerTab.LEDGER -> Icons.Default.Menu
                         StickerTab.REPORTS -> Icons.Default.PieChart
                         StickerTab.REWARDS -> Icons.Default.EmojiEvents
-                        StickerTab.SETTINGS -> Icons.Default.Settings
+                        StickerTab.PROFILE -> Icons.Default.Person
                     }
                     NavItem(label, icon, tab == active) { onSelect(tab) }
                 }

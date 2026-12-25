@@ -81,7 +81,7 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        StickerHeader(title = "Settings")
+        StickerHeader(title = "Settings", onBack = onBack)
 
         StickerCard(
             modifier = Modifier.fillMaxWidth(),

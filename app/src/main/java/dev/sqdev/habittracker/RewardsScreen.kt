@@ -60,6 +60,8 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.luminance
 import dev.sqdev.habittracker.ui.theme.StickerSky
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
@@ -328,7 +330,16 @@ fun RewardsScreen(
                             )
                         }
                         when {
-                            status.claimed -> BoldCheck(modifier = Modifier.size(24.dp))
+                            // takes the same space as the Claim button so nothing shifts
+                            status.claimed -> Box(
+                                modifier = Modifier
+                                    .width(CLAIM_WIDTH)
+                                    .padding(end = 4.dp, bottom = 4.dp)
+                                    .height(48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                DoneStamp()
+                            }
                             status.needsCategory -> StickerButton(onClick = onCreateReading, fill = c.mint) {
                                 Text("Create", style = MaterialTheme.typography.labelLarge)
                             }
@@ -336,7 +347,7 @@ fun RewardsScreen(
                                 onClick = { claim(listOf(quest)) { buttonPos[it] ?: counterPos } },
                                 enabled = status.completed,
                                 fill = c.mint,
-                                modifier = Modifier.onGloballyPositioned { buttonPos[quest] = it.center() }
+                                modifier = Modifier.width(CLAIM_WIDTH).onGloballyPositioned { buttonPos[quest] = it.center() }
                             ) {
                                 Text("Claim", style = MaterialTheme.typography.labelLarge)
                             }
@@ -408,10 +419,30 @@ fun RewardsScreen(
 // "Claim all" shows when more than this many quests are waiting to be claimed
 private const val CLAIM_ALL_ABOVE = 3
 
+private val CLAIM_WIDTH = 88.dp
+
 private data class FlyingCoin(val id: Int, val start: Offset, val order: Int)
 
 private fun LayoutCoordinates.center(): Offset =
     positionInRoot() + Offset(size.width / 2f, size.height / 2f)
+
+// A tilted double-outlined "DONE!" stamp
+@Composable
+private fun DoneStamp(modifier: Modifier = Modifier) {
+    // a lighter pink in dark theme so it stays readable
+    val ink = if (StickerTheme.colors.card.luminance() < 0.5f) Color(0xFFFF9EC7) else Color(0xFF8E2555)
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .rotate(-10f)
+            .border(1.5.dp, ink, shape)
+            .padding(3.dp)
+            .border(1.5.dp, ink, RoundedCornerShape(5.dp))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        Text("DONE!", style = MaterialTheme.typography.labelLarge, color = ink)
+    }
+}
 
 @Composable
 private fun Coin(modifier: Modifier = Modifier) {

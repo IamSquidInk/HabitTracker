@@ -53,11 +53,13 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     var showReportsScreen by remember { mutableStateOf(false) }
     var showRewardsScreen by remember { mutableStateOf(false) }
     var showNotificationSettings by remember { mutableStateOf(false) }
+    var profilePage by remember { mutableStateOf(ProfilePage.HOME) }
 
     val c = StickerTheme.colors
 
     // Bottom nav: Ledger / Reports / Settings
     val onTab: (StickerTab) -> Unit = { tab ->
+        profilePage = ProfilePage.HOME
         when (tab) {
             StickerTab.LEDGER -> {
                 showNotificationSettings = false
@@ -78,7 +80,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                 showReportsScreen = false
                 showRewardsScreen = true
             }
-            StickerTab.SETTINGS -> {
+            StickerTab.PROFILE -> {
                 showNotificationSettings = false
                 showReportsScreen = false
                 showRewardsScreen = false
@@ -298,7 +300,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
     val currentTab = when {
         showReportsScreen -> StickerTab.REPORTS
         showRewardsScreen -> StickerTab.REWARDS
-        showSettingsScreen -> StickerTab.SETTINGS
+        showSettingsScreen -> StickerTab.PROFILE
         else -> StickerTab.LEDGER
     }
 
@@ -489,32 +491,45 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         )
                     }
 
-                    StickerTab.SETTINGS -> {
+                    StickerTab.PROFILE -> {
                         val notificationConfig by viewModel.notificationConfig.collectAsState()
-                        if (showNotificationSettings) {
-                            NotificationSettingsScreen(
-                                config = notificationConfig,
-                                onConfigChange = { viewModel.updateNotificationConfig(it) },
-                                onTurnOff = {
-                                    viewModel.updateNotificationConfig(notificationConfig.copy(enabled = false))
-                                    showNotificationSettings = false
-                                },
-                                onBack = { showNotificationSettings = false }
-                            )
-                        } else {
-                            val isDarkTheme by viewModel.isDarkTheme.collectAsState()
-                            val promotionThreshold by viewModel.promotionThreshold.collectAsState()
-                            SettingsScreen(
-                                isDarkTheme = isDarkTheme,
-                                onToggleTheme = { viewModel.toggleTheme() },
-                                onManageCategories = { viewModel.openCategoryManagement() },
-                                promotionThreshold = promotionThreshold,
-                                onPromotionThresholdChange = { viewModel.setPromotionThreshold(it) },
-                                notificationConfig = notificationConfig,
-                                onNotificationConfigChange = { viewModel.updateNotificationConfig(it) },
-                                onOpenNotificationSettings = { showNotificationSettings = true },
+                        when (profilePage) {
+                            ProfilePage.HOME -> ProfileScreen(
+                                onOpen = { profilePage = it },
                                 onBack = { viewModel.closeSettingsScreen() }
                             )
+                            ProfilePage.STICKERS, ProfilePage.SCRAPBOOK -> ComingSoonScreen(
+                                page = profilePage,
+                                onBack = { profilePage = ProfilePage.HOME }
+                            )
+                            ProfilePage.ABOUT -> AboutScreen(onBack = { profilePage = ProfilePage.HOME })
+                            ProfilePage.SETTINGS -> {
+                                if (showNotificationSettings) {
+                                    NotificationSettingsScreen(
+                                        config = notificationConfig,
+                                        onConfigChange = { viewModel.updateNotificationConfig(it) },
+                                        onTurnOff = {
+                                            viewModel.updateNotificationConfig(notificationConfig.copy(enabled = false))
+                                            showNotificationSettings = false
+                                        },
+                                        onBack = { showNotificationSettings = false }
+                                    )
+                                } else {
+                                    val isDarkTheme by viewModel.isDarkTheme.collectAsState()
+                                    val promotionThreshold by viewModel.promotionThreshold.collectAsState()
+                                    SettingsScreen(
+                                        isDarkTheme = isDarkTheme,
+                                        onToggleTheme = { viewModel.toggleTheme() },
+                                        onManageCategories = { viewModel.openCategoryManagement() },
+                                        promotionThreshold = promotionThreshold,
+                                        onPromotionThresholdChange = { viewModel.setPromotionThreshold(it) },
+                                        notificationConfig = notificationConfig,
+                                        onNotificationConfigChange = { viewModel.updateNotificationConfig(it) },
+                                        onOpenNotificationSettings = { showNotificationSettings = true },
+                                        onBack = { profilePage = ProfilePage.HOME }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
