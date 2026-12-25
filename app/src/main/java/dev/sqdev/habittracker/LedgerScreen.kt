@@ -479,6 +479,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         RewardsScreen(
                             coins = coins,
                             quests = quests,
+                            onClaim = { viewModel.claimQuests(it) },
                             onCreateReading = {
                                 viewModel.addCategory("Reading", "MenuBook", LedgerType.PRODUCTIVITY, TaskSection.UNIQUE)
                             },

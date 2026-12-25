@@ -437,28 +437,34 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val todayClaims = _today.flatMapLatest { db.questDao().claimsFor(it) }
+    private val todayClaims = _today.flatMapLatest { day ->
+        db.questDao().claimsFor(day).map { day to it }
+    }
 
     val quests: StateFlow<List<QuestStatus>> =
-        combine(todayClaims, categories) { claims, cats ->
+        combine(todayClaims, productivityEntries, foodEntries, categories) { (day, claims), productivity, food, cats ->
             val claimed = claims.map { it.questKey }.toSet()
+            val completed = completedQuests(day, productivity, food, cats)
             Quest.values().map { quest ->
                 QuestStatus(
                     quest = quest,
-                    done = quest.name in claimed,
+                    completed = quest in completed,
+                    claimed = quest.name in claimed,
                     needsCategory = quest == Quest.READ && cats.values.none(::isReadingCategory)
                 )
             }
         }
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    // Pays out a quest as soon as today's entries complete it
-    private suspend fun claimCompletedQuests() {
-        combine(productivityEntries, foodEntries, categories) { productivity, food, cats ->
-            val today = todayDateString()
-            today to completedQuests(today, productivity, food, cats)
-        }.collect { (today, done) ->
-            done.forEach { db.questDao().claim(QuestClaim(today, it.name, it.coins)) }
+    fun claimQuests(toClaim: List<Quest>) {
+        val day = _today.value
+        // The screen was left open past midnight: refresh instead of paying for yesterday
+        if (day != todayDateString()) {
+            refreshToday()
+            return
+        }
+        viewModelScope.launch {
+            toClaim.forEach { db.questDao().claim(QuestClaim(day, it.name, it.coins)) }
         }
     }
 
@@ -491,7 +497,6 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch { convertOldDefaultIcons() }
         viewModelScope.launch { runMonthlyCheckIfNeeded() }
-        viewModelScope.launch { claimCompletedQuests() }
         // Make sure the next reminders are scheduled (e.g. after an app update)
         NotificationScheduler.refresh(getApplication<Application>(), reset = false)
     }

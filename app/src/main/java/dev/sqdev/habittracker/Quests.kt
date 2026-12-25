@@ -7,7 +7,9 @@ enum class Quest(val title: String, val coins: Int, val icon: String) {
     READ("Read a book", 5, "MenuBook")
 }
 
-data class QuestStatus(val quest: Quest, val done: Boolean, val needsCategory: Boolean)
+data class QuestStatus(val quest: Quest, val completed: Boolean, val claimed: Boolean, val needsCategory: Boolean) {
+    val claimable: Boolean get() = completed && !claimed
+}
 
 fun isReadingCategory(category: Category): Boolean =
     category.ledgerType == LedgerType.PRODUCTIVITY &&
