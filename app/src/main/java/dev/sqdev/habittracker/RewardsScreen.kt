@@ -66,6 +66,9 @@ private fun BoldCheck(modifier: Modifier = Modifier, color: Color = LocalContent
 fun RewardsScreen(
     streakDays: Int,
     loggedDates: Set<String>,
+    coins: Int,
+    quests: List<QuestStatus>,
+    onCreateReading: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -205,6 +208,40 @@ fun RewardsScreen(
                             DayStatus.REST ->
                                 Icon(Icons.Default.Bedtime, contentDescription = "Rest day", modifier = Modifier.size(20.dp))
                             else -> Spacer(modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Daily quests and coin balance
+        StickerCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Daily quests", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(if (coins == 1) "1 coin" else "$coins coins", style = MaterialTheme.typography.titleMedium)
+            }
+
+            quests.forEach { status ->
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StickerSwatch(emoji = status.quest.icon, color = if (status.done) LoggedGreen else c.lilac)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(status.quest.title, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (status.needsCategory && !status.done) "No reading category yet"
+                            else "+${status.quest.coins} coins",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.muted
+                        )
+                    }
+                    when {
+                        status.done -> BoldCheck(modifier = Modifier.size(24.dp))
+                        status.needsCategory -> StickerButton(onClick = onCreateReading, fill = c.mint) {
+                            Text("Create", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }

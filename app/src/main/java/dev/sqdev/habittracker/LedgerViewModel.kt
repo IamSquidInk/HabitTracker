@@ -285,19 +285,6 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         addFoodEntry(entry.categoryId, entry.name, entry.note, todayDateString())
     }
 
-    fun updateProductivityEntry(entry: ProductivityEntry, categoryId: Long, hours: Int, minutes: Int, note: String?) {
-        viewModelScope.launch {
-            db.productivityEntryDao().update(entry.copy(categoryId = categoryId, hours = hours, minutes = minutes, note = note))
-            promoteIfThresholdReached(categoryId)
-        }
-    }
-
-    fun updateFoodEntry(entry: FoodEntry, categoryId: Long, name: String, note: String?) {
-        viewModelScope.launch {
-            db.foodEntryDao().update(entry.copy(categoryId = categoryId, name = name, note = note))
-        }
-    }
-
     // Which month the Reports screen is showing ("yyyy-MM"); only the recent, visible months are allowed
     private val _reportMonth = MutableStateFlow(currentMonthKey())
     val reportMonth: StateFlow<String> = _reportMonth
@@ -439,6 +426,42 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         if (changes.isNotEmpty()) _taskChanges.value = _taskChanges.value + changes
     }
 
+    // ---- Daily quests and coins ----
+
+    private val _today = MutableStateFlow(todayDateString())
+
+    // Called when Rewards opens, so yesterday's ticks don't linger past midnight
+    fun refreshToday() { _today.value = todayDateString() }
+
+    val coins: StateFlow<Int> = db.questDao().totalEarned()
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val todayClaims = _today.flatMapLatest { db.questDao().claimsFor(it) }
+
+    val quests: StateFlow<List<QuestStatus>> =
+        combine(todayClaims, categories) { claims, cats ->
+            val claimed = claims.map { it.questKey }.toSet()
+            Quest.values().map { quest ->
+                QuestStatus(
+                    quest = quest,
+                    done = quest.name in claimed,
+                    needsCategory = quest == Quest.READ && cats.values.none(::isReadingCategory)
+                )
+            }
+        }
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Pays out a quest as soon as today's entries complete it
+    private suspend fun claimCompletedQuests() {
+        combine(productivityEntries, foodEntries, categories) { productivity, food, cats ->
+            val today = todayDateString()
+            today to completedQuests(today, productivity, food, cats)
+        }.collect { (today, done) ->
+            done.forEach { db.questDao().claim(QuestClaim(today, it.name, it.coins)) }
+        }
+    }
+
     // Kept at the very end so every property above is ready before this runs
     // One time: the original default categories still carry the old emoji; give them icons from the new set
     private suspend fun convertOldDefaultIcons() {
@@ -468,6 +491,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch { convertOldDefaultIcons() }
         viewModelScope.launch { runMonthlyCheckIfNeeded() }
+        viewModelScope.launch { claimCompletedQuests() }
         // Make sure the next reminders are scheduled (e.g. after an app update)
         NotificationScheduler.refresh(getApplication<Application>(), reset = false)
     }

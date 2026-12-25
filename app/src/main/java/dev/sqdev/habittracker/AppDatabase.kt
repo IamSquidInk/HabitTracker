@@ -4,12 +4,13 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [Category::class, ProductivityEntry::class, FoodEntry::class],
-    version = 2,
+    entities = [Category::class, ProductivityEntry::class, FoodEntry::class, QuestClaim::class],
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun productivityEntryDao(): ProductivityEntryDao
     abstract fun foodEntryDao(): FoodEntryDao
+    abstract fun questDao(): QuestDao
 }

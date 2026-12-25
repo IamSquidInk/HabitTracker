@@ -33,6 +33,17 @@ object DatabaseProvider {
             }
         }
     }
+
+    // v2 -> v3: daily quest claims (coins). Existing data is untouched.
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `quest_claims` (`date` TEXT NOT NULL, " +
+                        "`questKey` TEXT NOT NULL, `coins` INTEGER NOT NULL, PRIMARY KEY(`date`, `questKey`))"
+            )
+        }
+    }
+
     @Volatile
     private var INSTANCE: AppDatabase? = null
 
@@ -43,7 +54,7 @@ object DatabaseProvider {
                 AppDatabase::class.java,
                 "habit_tracker_db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

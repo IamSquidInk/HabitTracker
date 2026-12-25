@@ -473,7 +473,15 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                     StickerTab.REWARDS -> {
                         val streakDays by viewModel.streakDays.collectAsState()
                         val loggedDates by viewModel.loggedDates.collectAsState()
+                        val coins by viewModel.coins.collectAsState()
+                        val quests by viewModel.quests.collectAsState()
+                        LaunchedEffect(Unit) { viewModel.refreshToday() }
                         RewardsScreen(
+                            coins = coins,
+                            quests = quests,
+                            onCreateReading = {
+                                viewModel.addCategory("Reading", "MenuBook", LedgerType.PRODUCTIVITY, TaskSection.UNIQUE)
+                            },
                             streakDays = streakDays,
                             loggedDates = loggedDates,
                             onBack = { showRewardsScreen = false }
