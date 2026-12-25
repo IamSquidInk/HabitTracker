@@ -478,9 +478,11 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         val coins by viewModel.coins.collectAsState()
                         val quests by viewModel.quests.collectAsState()
                         LaunchedEffect(Unit) { viewModel.refreshToday() }
+                        val goalDays by viewModel.goalDaysThisWeek.collectAsState()
                         RewardsScreen(
                             coins = coins,
                             quests = quests,
+                            goalDays = goalDays,
                             onClaim = { viewModel.claimQuests(it) },
                             onCreateReading = {
                                 viewModel.addCategory("Reading", "MenuBook", LedgerType.PRODUCTIVITY, TaskSection.UNIQUE)

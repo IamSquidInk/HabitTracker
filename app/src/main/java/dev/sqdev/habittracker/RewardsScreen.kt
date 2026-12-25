@@ -62,6 +62,9 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
 import dev.sqdev.habittracker.ui.theme.StickerSky
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
@@ -94,6 +97,7 @@ fun RewardsScreen(
     coins: Int,
     quests: List<QuestStatus>,
     onClaim: (List<Quest>) -> Unit,
+    goalDays: Int,
     onCreateReading: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -280,6 +284,48 @@ fun RewardsScreen(
                 }
             }
 
+            // Weekly goal
+            StickerCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Weekly goal", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (goalDays >= WEEKLY_GOAL) "Goal reached!"
+                            else "$goalDays of $WEEKLY_GOAL days ($TASKS_PER_GOAL_DAY+ tasks a day)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.muted
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                val progress by animateFloatAsState(
+                    (goalDays.toFloat() / WEEKLY_GOAL).coerceIn(0f, 1f),
+                    tween(durationMillis = 600),
+                    label = "weeklyGoal"
+                )
+                val barShape = RoundedCornerShape(12.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(24.dp)
+                        .clip(barShape)
+                        .border(3.dp, c.outline, barShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(progress)
+                            .background(LoggedGreen, barShape)
+                            .border(3.dp, if (progress > 0f) c.outline else Color.Transparent, barShape)
+                    )
+                }
+            }
+
             // Coin total and shop
             StickerCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -418,6 +464,9 @@ fun RewardsScreen(
 
 // "Claim all" shows when more than this many quests are waiting to be claimed
 private const val CLAIM_ALL_ABOVE = 3
+
+// Fixed on purpose: every day of the week
+private const val WEEKLY_GOAL = 7
 
 private val CLAIM_WIDTH = 88.dp
 

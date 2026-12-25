@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 
 enum class SelectedLedger { PRODUCTIVITY, FOOD }
 
+// Tasks needed in one day for it to count toward the weekly goal
+const val TASKS_PER_GOAL_DAY = 3
+
 // One promotion or demotion (promotions happen on the spot, demotions at the start of a month)
 data class TaskChange(
     val categoryId: Long,
@@ -467,6 +470,23 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             toClaim.forEach { db.questDao().claim(QuestClaim(day, it.name, it.coins)) }
         }
     }
+
+    // ---- Weekly goal (Monday to Sunday) ----
+
+    val goalDaysThisWeek: StateFlow<Int> = combine(productivityEntries, _today) { entries, today ->
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+        val calendar = java.util.Calendar.getInstance()
+        // step back to this week's Monday
+        val daysSinceMonday = (calendar.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+        calendar.add(java.util.Calendar.DAY_OF_YEAR, -daysSinceMonday)
+        val monday = format.format(calendar.time)
+        // a day counts once it has at least TASKS_PER_GOAL_DAY tasks
+        entries.filter { it.date >= monday && it.date <= today }
+            .groupingBy { it.date }
+            .eachCount()
+            .count { it.value >= TASKS_PER_GOAL_DAY }
+    }
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
     // Kept at the very end so every property above is ready before this runs
     // One time: the original default categories still carry the old emoji; give them icons from the new set
