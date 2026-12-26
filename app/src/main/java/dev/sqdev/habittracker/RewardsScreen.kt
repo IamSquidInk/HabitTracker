@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
 import dev.sqdev.habittracker.ui.theme.StickerSky
@@ -108,9 +107,9 @@ fun RewardsScreen(
     val loggedToday = loggedDates.contains(todayDateString())
 
     val numberSize = when {
-        streakDays >= 100 -> 32.sp
-        streakDays >= 10 -> 44.sp
-        else -> 50.sp
+        streakDays >= 100 -> 24.sp
+        streakDays >= 10 -> 32.sp
+        else -> 36.sp
     }
 
     // Flying coins: remember where the counter and the claim buttons are on screen
@@ -160,28 +159,38 @@ fun RewardsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            StickerHeader(title = "Rewards")
+            // Title, with the coin total and shop as one button on the right
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) { StickerHeader(title = "Rewards") }
+                StickerButton(onClick = { showShop = true }, fill = c.butter) {
+                    Coin(modifier = Modifier.size(24.dp).onGloballyPositioned { counterPos = it.center() })
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(shownCoins.toString(), style = MaterialTheme.typography.titleMedium)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Icon(Icons.Default.Storefront, contentDescription = "Coin shop", modifier = Modifier.size(22.dp))
+                }
+            }
 
             // Streak card: number badge + 7-day strip
             StickerCard(
                 modifier = Modifier.fillMaxWidth(),
                 fill = StickerSky,
                 contentColor = c.onPastel,
-                contentPadding = PaddingValues(18.dp)
+                contentPadding = PaddingValues(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
 
                     // Round number badge with a little flame sticker on its corner
-                    Box(modifier = Modifier.size(100.dp)) {
+                    Box(modifier = Modifier.size(74.dp)) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .size(88.dp)
+                                .size(64.dp)
                                 .stickerCard(
                                     fill = c.pink,
                                     outline = c.outline,
                                     shadow = c.shadow,
-                                    radius = 44.dp
+                                    radius = 32.dp
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -196,13 +205,13 @@ fun RewardsScreen(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .size(40.dp)
+                                .size(30.dp)
                                 .rotate(12f)
                                 .stickerCard(
                                     fill = c.butter,
                                     outline = c.outline,
                                     shadow = c.shadow,
-                                    radius = 20.dp,
+                                    radius = 15.dp,
                                     offset = 0.dp
                                 ),
                             contentAlignment = Alignment.Center
@@ -210,7 +219,7 @@ fun RewardsScreen(
                             Icon(
                                 Icons.Default.LocalFireDepartment,
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -241,7 +250,7 @@ fun RewardsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Last 7 days
                 Row(
@@ -258,7 +267,7 @@ fun RewardsScreen(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(68.dp)
+                                .height(54.dp)
                                 .stickerCard(
                                     fill = fill,
                                     outline = c.outline,
@@ -267,7 +276,7 @@ fun RewardsScreen(
                                     offset = 0.dp,
                                     borderWidth = if (day.isToday) 3.5.dp else 2.5.dp
                                 )
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -280,67 +289,6 @@ fun RewardsScreen(
                                 else -> Spacer(modifier = Modifier.size(22.dp))
                             }
                         }
-                    }
-                }
-            }
-
-            // Weekly goal
-            StickerCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(14.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Weekly goal", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            if (goalDays >= WEEKLY_GOAL) "Goal reached!"
-                            else "$goalDays of $WEEKLY_GOAL days ($TASKS_PER_GOAL_DAY+ tasks a day)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.muted
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val progress by animateFloatAsState(
-                    (goalDays.toFloat() / WEEKLY_GOAL).coerceIn(0f, 1f),
-                    tween(durationMillis = 600),
-                    label = "weeklyGoal"
-                )
-                val barShape = RoundedCornerShape(12.dp)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(24.dp)
-                        .clip(barShape)
-                        .border(3.dp, c.outline, barShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progress)
-                            .background(LoggedGreen, barShape)
-                            .border(3.dp, if (progress > 0f) c.outline else Color.Transparent, barShape)
-                    )
-                }
-            }
-
-            // Coin total and shop
-            StickerCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(14.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Total:", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Coin(modifier = Modifier.size(28.dp).onGloballyPositioned { counterPos = it.center() })
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(shownCoins.toString(), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                    StickerButton(onClick = { showShop = true }, fill = c.butter) {
-                        Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Shop", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -412,22 +360,49 @@ fun RewardsScreen(
                         Text("Claim all", style = MaterialTheme.typography.labelLarge)
                     }
                 }
-            }
 
-            // Placeholder: the sticker collection and milestone path will go here
-            StickerCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(12.dp)
-            ) {
+                // Weekly goal, below the quests
+                Spacer(modifier = Modifier.height(14.dp))
+                Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(c.muted.copy(alpha = 0.4f)))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StickerSwatch(emoji = "Star", color = c.lilac)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Coming soon", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Your sticker collection will live here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.muted
+                    Text("Weekly goal", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        if (goalDays >= WEEKLY_GOAL) "Goal reached!" else "$goalDays of $WEEKLY_GOAL days",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.muted
+                    )
+                }
+                Text(
+                    "A day counts with $TASKS_PER_GOAL_DAY or more tasks",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.muted
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // starts empty, so it fills when the screen opens and again when you progress
+                val progress = remember { Animatable(0f) }
+                LaunchedEffect(goalDays) {
+                    progress.animateTo(
+                        (goalDays.toFloat() / WEEKLY_GOAL).coerceIn(0f, 1f),
+                        tween(durationMillis = 900)
+                    )
+                }
+                val barShape = RoundedCornerShape(12.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(22.dp)
+                        .clip(barShape)
+                        .border(3.dp, c.outline, barShape)
+                ) {
+                    if (progress.value > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(progress.value)
+                                .background(LoggedGreen, barShape)
+                                .border(3.dp, c.outline, barShape)
                         )
                     }
                 }
