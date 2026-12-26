@@ -460,10 +460,12 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         val reportMonth by viewModel.reportMonth.collectAsState()
                         val weeklyActivity by viewModel.weeklyActivity.collectAsState()
                         val reportWeek by viewModel.reportWeek.collectAsState()
+                        val reportEntries by viewModel.productivityEntries.collectAsState()
                         ReportsScreen(
                             productivitySlices = productivitySlices,
                             foodSlices = foodSlices,
                             weeklyActivity = weeklyActivity,
+                            taskDates = reportEntries.map { it.date },
                             reportWeek = reportWeek,
                             onWeekChange = { viewModel.setReportWeek(it) },
                             selectedMonth = reportMonth,

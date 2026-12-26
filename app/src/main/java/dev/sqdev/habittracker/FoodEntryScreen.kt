@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.sqdev.habittracker.ui.theme.StickerTheme
@@ -58,6 +59,12 @@ fun FoodEntryScreen(
     var entryDate by remember { mutableStateOf(editingEntry?.date ?: todayDateString()) }
 
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Called before saving, so the keyboard is gone when the confetti plays
+    fun closeKeyboard() {
+        keyboard?.hide()
+        focusManager.clearFocus()
+    }
     val c = StickerTheme.colors
 
     // imePadding lifts the whole screen above the keyboard
@@ -157,6 +164,7 @@ fun FoodEntryScreen(
                                     mealName.isBlank() -> errorMessage = "Please enter what you ate"
                                     else -> {
                                         errorMessage = null
+                                        closeKeyboard()
                                         onSave(selectedCategory.id, mealName.trim(), remark.ifBlank { null }, entryDate)
                                         if (editingEntry != null) {
                                             // Editing: just go back
@@ -184,6 +192,7 @@ fun FoodEntryScreen(
                                         mealName.isBlank() -> errorMessage = "Please enter what you ate"
                                         else -> {
                                             errorMessage = null
+                                            closeKeyboard()
                                             onSaveAndAddAnother(selectedCategory.id, mealName.trim(), remark.ifBlank { null }, entryDate)
                                             mealName = ""
                                             remark = ""
