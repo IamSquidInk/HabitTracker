@@ -1,6 +1,9 @@
 package dev.sqdev.habittracker
 
 import android.app.Application
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.*
@@ -487,6 +490,41 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             .count { it.value >= TASKS_PER_GOAL_DAY }
     }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    // ---- Backup and restore ----
+
+    fun exportBackup(uri: Uri, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val text = buildBackup(getApplication(), db)
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!
+                        .use { it.write(text.toByteArray()) }
+                }
+            }
+            onResult(if (result.isSuccess) "Backup saved" else "Couldn't save the backup")
+        }
+    }
+
+    fun importBackup(uri: Uri, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)!!
+                        .use { it.readBytes().decodeToString() }
+                }
+                restoreBackup(getApplication(), db, text)
+            }
+            if (result.isSuccess) {
+                // Settings are held in memory too, so reload them
+                _isDarkTheme.value = prefs.getBoolean("dark_theme", false)
+                _promotionThreshold.value = prefs.getInt("promotion_threshold", 5)
+                _notificationConfig.value = notificationSettings.load()
+                NotificationScheduler.refresh(getApplication<Application>(), reset = true)
+            }
+            onResult(if (result.isSuccess) "Backup restored" else "That file couldn't be restored. Nothing was changed.")
+        }
+    }
 
     // Kept at the very end so every property above is ready before this runs
     // One time: the original default categories still carry the old emoji; give them icons from the new set

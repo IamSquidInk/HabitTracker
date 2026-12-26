@@ -13,4 +13,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun productivityEntryDao(): ProductivityEntryDao
     abstract fun foodEntryDao(): FoodEntryDao
     abstract fun questDao(): QuestDao
+    abstract fun backupDao(): BackupDao
 }

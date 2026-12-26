@@ -499,6 +499,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         val notificationConfig by viewModel.notificationConfig.collectAsState()
                         when (profilePage) {
                             ProfilePage.HOME -> ProfileScreen(
+                                viewModel = viewModel,
                                 onOpen = { profilePage = it },
                                 onBack = { viewModel.closeSettingsScreen() }
                             )

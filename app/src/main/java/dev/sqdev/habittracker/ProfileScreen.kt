@@ -27,7 +27,7 @@ private const val SCRAPBOOK_TITLE = "Scrapbook"
 enum class ProfilePage { HOME, SETTINGS, STICKERS, SCRAPBOOK, ABOUT }
 
 @Composable
-fun ProfileScreen(onOpen: (ProfilePage) -> Unit, onBack: () -> Unit) {
+fun ProfileScreen(viewModel: LedgerViewModel, onOpen: (ProfilePage) -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val c = StickerTheme.colors
 
@@ -53,6 +53,7 @@ fun ProfileScreen(onOpen: (ProfilePage) -> Unit, onBack: () -> Unit) {
 
         ProfileTile(STICKERS_TITLE, "Your collection", "Star", c.butter) { onOpen(ProfilePage.STICKERS) }
         ProfileTile(SCRAPBOOK_TITLE, "Decorate your month", "MenuBook", c.pink) { onOpen(ProfilePage.SCRAPBOOK) }
+        BackupCards(viewModel)
         ProfileTile("About", "Version and privacy", "School", StickerSky) { onOpen(ProfilePage.ABOUT) }
     }
 }
