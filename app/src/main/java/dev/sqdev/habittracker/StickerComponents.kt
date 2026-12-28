@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,6 +63,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import dev.sqdev.habittracker.ui.theme.StickerSky
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
@@ -80,7 +84,18 @@ fun Modifier.stickerCard(
     val shape = RoundedCornerShape(radius)
     return this
         .drawBehind {
-            if (offset > 0.dp) {
+            if (offset > 0.dp && shadow.alpha < 1f) {
+                // Soft glow: a few faint, growing outlines around the card
+                for (ring in 4 downTo 1) {
+                    val spread = (ring * 2).dp.toPx()
+                    drawRoundRect(
+                        color = shadow.copy(alpha = 0.07f),
+                        topLeft = Offset(-spread, -spread),
+                        size = Size(size.width + spread * 2, size.height + spread * 2),
+                        cornerRadius = CornerRadius(radius.toPx() + spread)
+                    )
+                }
+            } else if (offset > 0.dp) {
                 drawRoundRect(
                     color = shadow,
                     topLeft = Offset(offset.toPx(), offset.toPx()),
@@ -365,7 +380,7 @@ fun CategoryGrid(
                     StickerButton(
                         onClick = { onAddNew?.invoke() },
                         modifier = Modifier.weight(1f),
-                        fill = StickerSky,
+                        fill = StickerTheme.colors.sky,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -440,8 +455,10 @@ fun StickerDialog(
     onDismissRequest: () -> Unit,
     title: String,
     buttons: @Composable RowScope.() -> Unit,
+    dashedBorder: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val dashColor = StickerTheme.colors.outline
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -450,6 +467,9 @@ fun StickerDialog(
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 .fillMaxWidth()
+                .then(if (dashedBorder) Modifier.dashedInnerBorder(dashColor) else Modifier),
+            // a little more room so nothing touches the dashes
+            contentPadding = PaddingValues(if (dashedBorder) 20.dp else 16.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(12.dp))
@@ -463,6 +483,23 @@ fun StickerDialog(
             }
         }
     }
+}
+
+// A dashed line just inside a card's outline
+private fun Modifier.dashedInnerBorder(color: Color) = drawWithContent {
+    drawContent()
+    val inset = 8.dp.toPx()
+    val shadow = 4.dp.toPx() // the card's shadow takes this much off the right and bottom
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - shadow - inset * 2, size.height - shadow - inset * 2),
+        cornerRadius = CornerRadius(13.dp.toPx()),
+        style = Stroke(
+            width = 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+        )
+    )
 }
 
 enum class StickerTab { LEDGER, REPORTS, REWARDS, PROFILE }

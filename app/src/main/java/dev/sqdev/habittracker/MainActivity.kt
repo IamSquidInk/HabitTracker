@@ -22,7 +22,9 @@ class MainActivity : ComponentActivity() {
             val viewModel: LedgerViewModel = viewModel()
             val isDarkTheme by viewModel.isDarkTheme.collectAsState()
 
-            HabitTrackerTheme(darkTheme = isDarkTheme) {
+            val appTheme by viewModel.appTheme.collectAsState()
+
+            HabitTrackerTheme(darkTheme = isDarkTheme, theme = appTheme) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         LedgerScreen(viewModel = viewModel)

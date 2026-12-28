@@ -481,7 +481,15 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                         val quests by viewModel.quests.collectAsState()
                         LaunchedEffect(Unit) { viewModel.refreshToday() }
                         val goalDays by viewModel.goalDaysThisWeek.collectAsState()
+                        val appTheme by viewModel.appTheme.collectAsState()
+                        val ownedThemes by viewModel.ownedThemes.collectAsState()
+                        val darkMode by viewModel.isDarkTheme.collectAsState()
                         RewardsScreen(
+                            activeTheme = appTheme,
+                            ownedThemes = ownedThemes,
+                            darkMode = darkMode,
+                            onBuyTheme = { viewModel.buyTheme(it) },
+                            onSelectTheme = { viewModel.selectTheme(it) },
                             coins = coins,
                             quests = quests,
                             goalDays = goalDays,

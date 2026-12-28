@@ -118,7 +118,7 @@ fun ReportsScreen(
         // Stats strip: tasks, change from last month, meals
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val (change, versus) = changeFromLastMonth(taskDates, selectedMonth, months)
-            StatTile(totalTasks.toString(), "tasks", StickerSky, Modifier.weight(1f))
+            StatTile(totalTasks.toString(), "tasks", c.sky, Modifier.weight(1f))
             StatTile(change, versus, c.mint, Modifier.weight(1f))
             StatTile(totalMeals.toString(), "meals", c.butter, Modifier.weight(1f))
         }

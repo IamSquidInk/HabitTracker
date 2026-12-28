@@ -64,6 +64,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
+import dev.sqdev.habittracker.ui.theme.AppTheme
 import dev.sqdev.habittracker.ui.theme.StickerSky
 import dev.sqdev.habittracker.ui.theme.StickerTheme
 
@@ -94,6 +95,11 @@ fun RewardsScreen(
     streakDays: Int,
     loggedDates: Set<String>,
     coins: Int,
+    activeTheme: AppTheme,
+    ownedThemes: Set<AppTheme>,
+    darkMode: Boolean,
+    onBuyTheme: (AppTheme) -> Unit,
+    onSelectTheme: (AppTheme) -> Unit,
     quests: List<QuestStatus>,
     onClaim: (List<Quest>) -> Unit,
     goalDays: Int,
@@ -138,17 +144,15 @@ fun RewardsScreen(
     }
 
     if (showShop) {
-        StickerDialog(
-            onDismissRequest = { showShop = false },
-            title = "Coin shop",
-            buttons = {
-                StickerButton(onClick = { showShop = false }, fill = c.mint) {
-                    Text("Okay", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        ) {
-            Text("Themes are coming soon. Keep saving your coins!")
-        }
+        ThemeShopDialog(
+            coins = coins,
+            active = activeTheme,
+            owned = ownedThemes,
+            darkMode = darkMode,
+            onBuy = onBuyTheme,
+            onSelect = onSelectTheme,
+            onDismiss = { showShop = false }
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootPos = it.positionInRoot() }) {
@@ -174,7 +178,7 @@ fun RewardsScreen(
             // Streak card: number badge + 7-day strip
             StickerCard(
                 modifier = Modifier.fillMaxWidth(),
-                fill = StickerSky,
+                fill = StickerTheme.colors.sky,
                 contentColor = c.onPastel,
                 contentPadding = PaddingValues(14.dp)
             ) {

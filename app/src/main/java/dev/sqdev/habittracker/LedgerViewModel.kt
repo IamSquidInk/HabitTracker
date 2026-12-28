@@ -2,6 +2,7 @@ package dev.sqdev.habittracker
 
 import android.app.Application
 import android.net.Uri
+import dev.sqdev.habittracker.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.AndroidViewModel
@@ -439,8 +440,42 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     // Called when Rewards opens, so yesterday's ticks don't linger past midnight
     fun refreshToday() { _today.value = todayDateString() }
 
-    val coins: StateFlow<Int> = db.questDao().totalEarned()
+    // ---- Coin shop ----
+
+    private val _ownedThemes = MutableStateFlow(loadOwnedThemes())
+    val ownedThemes: StateFlow<Set<AppTheme>> = _ownedThemes
+
+    private val _appTheme = MutableStateFlow(loadAppTheme())
+    val appTheme: StateFlow<AppTheme> = _appTheme
+
+    // Balance = everything earned from quests, minus what the owned themes cost
+    val coins: StateFlow<Int> = combine(db.questDao().totalEarned(), _ownedThemes) { earned, owned ->
+        earned - owned.sumOf { it.price }
+    }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    private fun loadOwnedThemes(): Set<AppTheme> {
+        val saved = prefs.getString("owned_themes", "").orEmpty().split(",")
+        return AppTheme.values().filter { it.price == 0 || it.name in saved }.toSet()
+    }
+
+    private fun loadAppTheme(): AppTheme {
+        val saved = prefs.getString("app_theme", null)
+        return AppTheme.values().firstOrNull { it.name == saved } ?: AppTheme.PURPLE
+    }
+
+    fun buyTheme(theme: AppTheme) {
+        if (theme in _ownedThemes.value || coins.value < theme.price) return
+        _ownedThemes.value = _ownedThemes.value + theme
+        prefs.edit().putString("owned_themes", _ownedThemes.value.joinToString(",") { it.name }).apply()
+        selectTheme(theme)
+    }
+
+    fun selectTheme(theme: AppTheme) {
+        if (theme !in _ownedThemes.value) return
+        _appTheme.value = theme
+        prefs.edit().putString("app_theme", theme.name).apply()
+    }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val todayClaims = _today.flatMapLatest { day ->
@@ -520,6 +555,8 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                 _isDarkTheme.value = prefs.getBoolean("dark_theme", false)
                 _promotionThreshold.value = prefs.getInt("promotion_threshold", 5)
                 _notificationConfig.value = notificationSettings.load()
+                _ownedThemes.value = loadOwnedThemes()
+                _appTheme.value = loadAppTheme()
                 NotificationScheduler.refresh(getApplication<Application>(), reset = true)
             }
             onResult(if (result.isSuccess) "Backup restored" else "That file couldn't be restored. Nothing was changed.")
