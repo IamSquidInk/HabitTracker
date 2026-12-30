@@ -327,6 +327,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
 
             buildTopSlices(countByCategory, cats)
         }
+            .flowOn(Dispatchers.Default)   // counted off the main thread
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val foodReportData: StateFlow<List<DonutSlice>> =
@@ -338,6 +339,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
 
             buildTopSlices(countByCategory, cats)
         }
+            .flowOn(Dispatchers.Default)   // counted off the main thread
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private fun buildTopSlices(valueByCategoryId: Map<Long, Int>, cats: Map<Long, Category>): List<DonutSlice> {

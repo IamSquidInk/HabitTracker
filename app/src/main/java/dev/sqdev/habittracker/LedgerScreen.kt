@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -377,14 +379,17 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                                 ) { ledger ->
                                     when (ledger) {
                                         SelectedLedger.PRODUCTIVITY -> {
-                                            val groupedByDate = productivityEntries.groupBy { it.date }
+                                            // Grouped once per change to the entries, not on every redraw
+                                            val groupedByDate = remember(productivityEntries) {
+                                                productivityEntries.groupBy { it.date }
+                                                    .mapValues { (_, day) -> day.groupBy { it.time.substring(0, 2) } }
+                                            }
                                             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                                                groupedByDate.forEach { (date, dateEntries) ->
-                                                    item { DateHeader(date) }
-                                                    val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
+                                                groupedByDate.forEach { (date, groupedByHour) ->
+                                                    item(key = "date-$date", contentType = "date") { DateHeader(date) }
                                                     groupedByHour.forEach { (hour, hourEntries) ->
-                                                        item { HourHeader(hour) }
-                                                        item {
+                                                        item(key = "hour-$date-$hour", contentType = "hour") { HourHeader(hour) }
+                                                        item(key = "group-$date-$hour", contentType = "group") {
                                                             EntryGroup(
                                                                 entries = hourEntries.map { entry ->
                                                                     {
@@ -406,14 +411,17 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                                             }
                                         }
                                         SelectedLedger.FOOD -> {
-                                            val groupedByDate = foodEntries.groupBy { it.date }
+                                            // Grouped once per change to the entries, not on every redraw
+                                            val groupedByDate = remember(foodEntries) {
+                                                foodEntries.groupBy { it.date }
+                                                    .mapValues { (_, day) -> day.groupBy { it.time.substring(0, 2) } }
+                                            }
                                             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                                                groupedByDate.forEach { (date, dateEntries) ->
-                                                    item { DateHeader(date) }
-                                                    val groupedByHour = dateEntries.groupBy { it.time.substring(0, 2) }
+                                                groupedByDate.forEach { (date, groupedByHour) ->
+                                                    item(key = "date-$date", contentType = "date") { DateHeader(date) }
                                                     groupedByHour.forEach { (hour, hourEntries) ->
-                                                        item { HourHeader(hour) }
-                                                        item {
+                                                        item(key = "hour-$date-$hour", contentType = "hour") { HourHeader(hour) }
+                                                        item(key = "group-$date-$hour", contentType = "group") {
                                                             EntryGroup(
                                                                 entries = hourEntries.map { entry ->
                                                                     {
@@ -465,7 +473,7 @@ fun LedgerScreen(viewModel: LedgerViewModel = viewModel()) {
                             productivitySlices = productivitySlices,
                             foodSlices = foodSlices,
                             weeklyActivity = weeklyActivity,
-                            taskDates = reportEntries.map { it.date },
+                            taskDates = remember(reportEntries) { reportEntries.map { it.date } },
                             reportWeek = reportWeek,
                             onWeekChange = { viewModel.setReportWeek(it) },
                             selectedMonth = reportMonth,
@@ -606,25 +614,17 @@ fun HourHeader(hour: String) {
 @Composable
 fun EntryGroup(entries: List<@Composable () -> Unit>) {
     val c = StickerTheme.colors
-    Row(
+    val lineColor = c.outline.copy(alpha = 0.35f)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .height(IntrinsicSize.Min)
+            // The side line is drawn directly, so the row doesn't have to be measured twice
+            .drawBehind { drawRect(lineColor, size = Size(3.dp.toPx(), size.height)) }
+            .padding(start = 15.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .background(c.outline.copy(alpha = 0.35f))
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            entries.forEach { it() }
-        }
+        entries.forEach { it() }
     }
 }
 

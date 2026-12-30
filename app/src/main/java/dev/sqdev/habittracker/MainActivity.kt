@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
             var loading by rememberSaveable { mutableStateOf(true) }
             LaunchedEffect(Unit) {
                 if (loading) {
-                    delay(1200)
+                    delay(400)
                     withTimeoutOrNull(2000) { viewModel.categories.first { it.isNotEmpty() } }
                     loading = false
                 }
