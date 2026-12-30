@@ -310,11 +310,11 @@ fun RewardsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StickerSwatch(
                             emoji = quest.icon,
-                            color = when (quest) {
-                                Quest.CHORE -> StickerSky
-                                Quest.MEAL -> c.butter
-                                Quest.UNIQUE -> c.pink
-                                Quest.READ -> c.mint
+                            color = when (quest.slot) {
+                                QuestSlot.CHORE -> StickerSky
+                                QuestSlot.MEAL -> c.butter
+                                QuestSlot.ACTIVITY -> c.pink
+                                QuestSlot.BONUS -> c.mint
                             }
                         )
                         Spacer(modifier = Modifier.width(12.dp))

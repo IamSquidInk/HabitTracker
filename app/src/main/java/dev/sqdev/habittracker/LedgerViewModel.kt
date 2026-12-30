@@ -488,7 +488,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         combine(todayClaims, productivityEntries, foodEntries, categories) { (day, claims), productivity, food, cats ->
             val claimed = claims.map { it.questKey }.toSet()
             val completed = completedQuests(day, productivity, food, cats)
-            Quest.values().map { quest ->
+            questsFor(day).map { quest ->
                 QuestStatus(
                     quest = quest,
                     completed = quest in completed,
